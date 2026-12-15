@@ -1,0 +1,12 @@
+# Render Blueprint: one free Docker web service for the whole app.
+services:
+  - type: web
+    name: quizarena
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false # set this in the Render dashboard; creates the /admin/ login

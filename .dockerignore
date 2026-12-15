@@ -1,0 +1,9 @@
+backend/venv
+backend/db.sqlite3
+backend/staticfiles
+frontend/node_modules
+frontend/dist
+**/__pycache__
+design
+*.zip
+.git
