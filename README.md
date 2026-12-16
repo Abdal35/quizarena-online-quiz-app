@@ -1,41 +1,220 @@
-# QuizArena — Online Quiz App
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="QuizArena — Online Quiz App" width="100%">
+</p>
 
-A website where students log in, pick a quiz, answer questions before a
-timer runs out, and see their score and a leaderboard.
-Built exactly to the PRD: plain Django (no REST framework) + React.
+<p align="center">
+  <img src="https://img.shields.io/badge/Django-5.2-092E20?style=for-the-badge&logo=django&logoColor=white" alt="Django">
+  <img src="https://img.shields.io/badge/React-Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React">
+  <img src="https://img.shields.io/badge/Tailwind-CSS-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/SQLite-Database-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Tests-12%2F12%20Passing-22C55E?style=for-the-badge" alt="Tests">
+</p>
 
-## Tech stack
+<h1 align="center">QuizArena — Online Quiz App</h1>
 
-| Part | Tool |
-| --- | --- |
-| Frontend | React (Vite), Tailwind CSS, React Router, Axios, Framer Motion |
-| Backend | Django only, `JsonResponse` views, Django session login |
-| Database | SQLite (`db.sqlite3`), Django's default |
+<p align="center">
+  Students log in, pick a quiz, answer questions before the timer runs out,<br>
+  and instantly see their score, answer review, and leaderboard rank.
+</p>
 
-The React app sends requests to the Django API (e.g. `GET /api/quizzes/`)
-through the Vite proxy and gets JSON back.
+<p align="center">
+  <a href="https://quizarena-ab62.onrender.com"><strong>Live Demo</strong></a> ·
+  <a href="https://quizarena-ab62.onrender.com/admin-login"><strong>Admin Login</strong></a> ·
+  <a href="#api-reference"><strong>API Reference</strong></a> ·
+  <a href="#run-locally"><strong>Run Locally</strong></a>
+</p>
+
+> **Demo student account:** `ali` / `ali12345` — the free server sleeps when
+> idle, so the first visit may take ~50 seconds to wake up.
+
+---
+
+## Website Pages
+
+<p align="center">
+  <img src="docs/assets/pages-poster.svg" alt="QuizArena website pages poster" width="100%">
+</p>
+
+| Page | Route | Who | What it does |
+| --- | --- | --- | --- |
+| Home | `/` | Everyone | Hero, featured quizzes, how it works |
+| Register | `/register` | Guests | Create a student account |
+| Login | `/login` | Students | Session login |
+| Quiz List | `/quizzes` | Students | All quizzes with category filter |
+| Quiz Detail | `/quizzes/:id` | Students | Rules, questions count, time limit |
+| Play Quiz | `/quizzes/:id/play` | Students | One question at a time, countdown timer, auto-submit |
+| Result | `/result` | Students | Score, percentage, pass/fail, answer review |
+| Leaderboard | `/quizzes/:id/leaderboard` | Students | Top 10 — highest score, then fastest time |
+| My Results | `/my-results` | Students | Personal attempt history |
+| Admin Login | `/admin-login` | Admin only | Separate professional admin sign-in |
+| Quiz Admin Panel | `/admin-panel` | Admin only | Dashboard, quizzes, time limits, results, users |
+| Django Admin | `/admin/` | Admin only | Full database control with Unfold theme |
+
+---
 
 ## Features
 
-- Register / login / logout (Django sessions, no tokens to store)
-- Quiz list with category filter, quiz detail with rules
-- Play: one question at a time, 4 choices, Next/Previous, question dots,
-  countdown timer that **auto-submits at zero**
-- Instant score, percentage, pass (50%+) or try again, answer review
-- Leaderboard per quiz (top 10: highest score, then shortest time)
-- My Results history, dark mode, Framer Motion animations
-- Professional footer on every page (quick links, categories, how it works)
-- In-app **Admin Panel** at `/admin-panel` (staff login): dashboard stats,
-  manage categories, quizzes and questions/choices, view/delete results,
-  see registered users. Django's built-in admin also remains at `/admin/`
-- Admin adds categories, quizzes, questions and choices at `/admin/`
-  (choices are edited inline on the question page)
-- Retaking a quiz keeps your higher score
+| Area | Features |
+| --- | --- |
+| Student | Register / login / logout, category filter, dark mode |
+| Quiz Play | 4 choices per question, Next/Previous, question dots, timer auto-submit at zero |
+| Results | Backend-calculated score, 50% pass rule, correct-answer review, retake keeps best score |
+| Leaderboard | Top 10 per quiz, sorted by score then shortest time |
+| Quiz Admin Panel | Stats dashboard, quiz/question/category CRUD, per-quiz time limit (5/10/15/20/30 min or custom), results management |
+| User Management | Edit user, change role, reset password, activate/deactivate login, delete user |
+| Django Admin | Professional Unfold theme, branded sidebar, search, filters, bulk activate/deactivate |
+| Security | `is_correct` never sent before submit, score calculated only on backend, staff-only admin APIs |
 
-Security rules kept: the API never sends `is_correct` before submitting,
-and the score is always calculated on the backend.
+---
 
-## Run it (two terminals)
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Student / Admin Browser"]
+        React["React + Vite + Tailwind<br/>React Router - Axios - Framer Motion"]
+    end
+    subgraph Server["Django Server - one Docker service"]
+        API["Plain Django Views<br/>JsonResponse API"]
+        Auth["Session Authentication<br/>plus CSRF"]
+        AdminUI["Django Admin<br/>Unfold Theme"]
+        Static["WhiteNoise<br/>Serves React Build"]
+    end
+    DB[("SQLite Database<br/>Categories - Quizzes<br/>Questions - Choices - Results")]
+    React -->|"Axios /api/* + CSRF header"| API
+    API --> Auth
+    API --> DB
+    AdminUI --> DB
+    Static --> React
+```
+
+### How a quiz attempt flows
+
+```mermaid
+sequenceDiagram
+    actor Student
+    participant React as React App
+    participant Django as Django API
+    participant DB as SQLite
+    Student->>React: Login and choose a quiz
+    React->>Django: GET /api/quizzes/:id/
+    Django-->>React: Questions + choices (no is_correct)
+    Student->>React: Answer questions before timer ends
+    React->>Django: POST /api/quizzes/:id/submit/
+    Django->>DB: Calculate score and save best result
+    Django-->>React: Score, percentage, answer review
+    React-->>Student: Result + leaderboard rank
+```
+
+### Data model
+
+```mermaid
+erDiagram
+    CATEGORY ||--o{ QUIZ : contains
+    QUIZ ||--o{ QUESTION : has
+    QUESTION ||--o{ CHOICE : has
+    USER ||--o{ RESULT : earns
+    QUIZ ||--o{ RESULT : receives
+    CATEGORY { string name }
+    QUIZ { string title string description int time_limit_minutes }
+    QUESTION { string text }
+    CHOICE { string text boolean is_correct }
+    RESULT { int score int total int time_taken_seconds datetime created_at }
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| Frontend | React + Vite | Fast single-page app |
+| Styling | Tailwind CSS | Responsive, dark-mode-ready UI |
+| Routing | React Router | Student and admin pages |
+| HTTP | Axios | API calls with CSRF handling |
+| Animation | Framer Motion | Smooth page/card transitions |
+| Backend | Django 5 (no REST framework) | `JsonResponse` API + session auth |
+| Admin Theme | Django Unfold | Professional Django admin panel |
+| Database | SQLite | Simple, zero-config storage |
+| Serving | Gunicorn + WhiteNoise | Production app + static files |
+| Deployment | Docker + Render | One service for frontend and API |
+
+---
+
+## Demo Content
+
+| Quiz | Category | Questions | Time |
+| --- | --- | ---: | ---: |
+| Python Basics | Programming | 10 | 10 min |
+| Math Challenge | Mathematics | 10 | 15 min |
+| General Knowledge | General | 10 | 10 min |
+| Web Basics | Programming | 10 | 10 min |
+| English Grammar | Language | 10 | 10 min |
+| Science Explorer | Science | 10 | 10 min |
+| Computer Basics | Computer Science | 10 | 10 min |
+| Pakistan Studies | General | 10 | 10 min |
+
+Seed it any time with:
+
+```bash
+python manage.py seed_quizzes --with-demo-users
+```
+
+---
+
+## API Reference
+
+### Student API
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/csrf/` | Set CSRF cookie |
+| `POST` | `/api/register/` | Create student account |
+| `POST` | `/api/login/` | Session login |
+| `POST` | `/api/logout/` | Session logout |
+| `GET` | `/api/me/` | Current user (`username`, `is_staff`) |
+| `GET` | `/api/categories/` | List categories |
+| `GET` | `/api/quizzes/?category=` | List quizzes, optional filter |
+| `GET` | `/api/quizzes/:id/` | Quiz + questions (never sends `is_correct`) |
+| `POST` | `/api/quizzes/:id/submit/` | Submit answers, backend calculates score |
+| `GET` | `/api/quizzes/:id/leaderboard/` | Top 10 results |
+| `GET` | `/api/my-results/` | Logged-in student's results |
+
+### Admin API (staff only)
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/admin/stats/` | Dashboard totals + recent results |
+| `GET/POST` | `/api/admin/categories/` | List / create categories |
+| `PUT/DELETE` | `/api/admin/categories/:id/` | Update / delete category |
+| `GET/POST` | `/api/admin/quizzes/` | List / create quizzes |
+| `GET/PUT/DELETE` | `/api/admin/quizzes/:id/` | Quiz detail, update (incl. time limit), delete |
+| `POST` | `/api/admin/quizzes/:id/questions/` | Add question with 4 choices |
+| `PUT/DELETE` | `/api/admin/questions/:id/` | Update / delete question |
+| `GET` | `/api/admin/results/` | All student results |
+| `DELETE` | `/api/admin/results/:id/` | Delete a result |
+| `GET` | `/api/admin/users/` | All users with role + active status |
+| `PUT/DELETE` | `/api/admin/users/:id/` | Edit user / activate / deactivate / delete |
+
+---
+
+## Admin Panels
+
+QuizArena ships with **two** professional admin panels:
+
+| Panel | URL | Best for |
+| --- | --- | --- |
+| Quiz Admin Panel | `/admin-panel` | Day-to-day work: dashboard, quizzes, questions, time limits, results, user edit/activate/delete |
+| Django Admin | `/admin/` | Full database control with the Unfold theme, bulk actions, groups and permissions |
+
+Admin sign-in is separate from student login at
+[`/admin-login`](https://quizarena-ab62.onrender.com/admin-login) — student
+accounts are rejected there.
+
+---
+
+## Run Locally
 
 ### 1. Backend — http://localhost:8000
 
@@ -50,16 +229,6 @@ python manage.py seed_quizzes --with-demo-users
 python manage.py runserver
 ```
 
-Demo accounts created by the seed command (local demo only):
-`admin / admin12345` (admin panel) and `ali / ali12345` (student).
-Seed quizzes (8 quizzes, 10 questions each): Python Basics,
-Math Challenge, General Knowledge, Web Basics, English Grammar,
-Science Explorer, Computer Basics, Pakistan Studies.
-
-To make your own admin instead:
-`python manage.py createsuperuser`, then add quizzes at
-http://localhost:8000/admin/
-
 ### 2. Frontend — http://localhost:5173
 
 ```bash
@@ -68,54 +237,68 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, register or log in as `ali`, and start a quiz.
+Vite proxies `/api` to Django on port 8000, so there are no CORS issues.
 
-> Keep both servers running. If the frontend shows errors, check:
-> is Django running on port 8000, is the `/api` proxy in
-> `vite.config.js` (restart `npm run dev` after changing it), and for a
-> 403 on POST, did the app call `/api/csrf/` first (it does on startup).
-
-## Tests
+### Tests
 
 ```bash
 cd backend
-python manage.py test
+python manage.py test quiz
+# Ran 12 tests — OK
 ```
 
-Covers auth, the 401 login check, `is_correct` never being sent,
-backend scoring, best-score-on-retake, leaderboard and my-results.
+---
 
-## Project structure
+## Project Structure
 
-```
+```text
 online-quiz-app/
-  frontend/            React + Vite + Tailwind
-    src/
-      api/axios.js     one Axios setup with CSRF settings
-      components/      Navbar, QuizCard, QuestionCard, Timer, Button...
-      context/         AuthContext (who is logged in)
-      pages/           Home, Register, Login, QuizList, QuizDetail,
-                       PlayQuiz, Result, Leaderboard, MyResults
-      App.jsx          routes
-  backend/             Django + SQLite
-    backend/           settings, root urls (/admin/, /api/)
-    quiz/              models, admin, views (11 endpoints), urls,
-                       utils (api_login_required), tests,
-                       management/commands/seed_quizzes.py
+├── backend/
+│   ├── backend/            # Django settings, URLs, WSGI
+│   ├── quiz/
+│   │   ├── models.py       # Category, Quiz, Question, Choice, Result
+│   │   ├── views.py        # Student API + admin API (JsonResponse)
+│   │   ├── admin.py        # Professional Django admin (Unfold)
+│   │   ├── tests.py        # 12 API tests
+│   │   └── management/     # seed_quizzes command
+│   └── requirements.txt
+├── frontend/
+│   └── src/
+│       ├── api/            # Axios + CSRF setup
+│       ├── components/     # Navbar, Footer, ProtectedRoute
+│       ├── context/        # AuthContext
+│       └── pages/          # Home, Quizzes, Play, Result, Admin
+├── docs/assets/            # Banner + pages poster (SVG)
+├── Dockerfile              # Frontend build + Django in one image
+├── entrypoint.sh           # Migrate, seed, create admin, start Gunicorn
+└── render.yaml             # Render deployment blueprint
 ```
 
-## API (11 endpoints)
+---
 
-| # | Method | URL | Login | What it does |
-| --- | --- | --- | --- | --- |
-| 1 | GET | `/api/csrf/` | No | Sets the CSRF cookie |
-| 2 | POST | `/api/register/` | No | Create a student account |
-| 3 | POST | `/api/login/` | No | Log in (session cookie) |
-| 4 | POST | `/api/logout/` | Yes | Log out |
-| 5 | GET | `/api/me/` | Yes | Who is logged in |
-| 6 | GET | `/api/categories/` | Yes | List of categories |
-| 7 | GET | `/api/quizzes/` | Yes | List quizzes (`?category=1` filters) |
-| 8 | GET | `/api/quizzes/<id>/` | Yes | One quiz + questions, no correct answers |
-| 9 | POST | `/api/quizzes/<id>/submit/` | Yes | Send answers, get score + review |
-| 10 | GET | `/api/quizzes/<id>/leaderboard/` | Yes | Top 10 for that quiz |
-| 11 | GET | `/api/my-results/` | Yes | Your past results |
+## Deployment
+
+The app deploys as **one Docker service**: Node builds the React frontend,
+then Django + Gunicorn serves the frontend, the API, and both admin panels
+from a single origin.
+
+| Setting | Value |
+| --- | --- |
+| Platform | Render (free Docker web service) |
+| Live URL | https://quizarena-ab62.onrender.com |
+| Region | Singapore |
+| Admin password | Set via `ADMIN_PASSWORD` environment variable |
+| Secret key | Set via `DJANGO_SECRET_KEY` environment variable |
+
+> Note: the free instance sleeps when idle (~50s wake) and its SQLite
+> database reseeds demo content on restart.
+
+---
+
+## Author
+
+**Muhammad Abdal** — BS IT, IUB Bahawalnagar
+
+Built from a product requirements document (PRD): plain Django backend,
+React frontend, session authentication, and a complete quiz experience
+with professional admin control.
