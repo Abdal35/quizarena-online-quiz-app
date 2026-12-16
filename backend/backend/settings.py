@@ -39,6 +39,9 @@ CSRF_TRUSTED_ORIGINS = [
 FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
 
 INSTALLED_APPS = [
+    # Professional Django admin theme (must come before django.contrib.admin)
+    "unfold",
+    "unfold.contrib.filters",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -115,3 +118,101 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # sees one origin and the session/CSRF cookies just work (no CORS needed).
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False  # Axios must read the csrftoken cookie.
+
+
+# ---------------------------------------------------------------------------
+# Django admin panel (/admin/) — professional Unfold theme, QuizArena branded
+# ---------------------------------------------------------------------------
+UNFOLD = {
+    "SITE_TITLE": "QuizArena Admin",
+    "SITE_HEADER": "QuizArena",
+    "SITE_SUBHEADER": "Administration",
+    "SITE_URL": "/",
+    "SITE_SYMBOL": "Q",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "COLORS": {
+        "primary": {
+            "50": "238 242 255",
+            "100": "224 231 255",
+            "200": "199 210 254",
+            "300": "165 180 252",
+            "400": "129 140 248",
+            "500": "99 102 241",
+            "600": "79 70 229",
+            "700": "67 56 202",
+            "800": "55 48 163",
+            "900": "49 46 129",
+            "950": "30 27 75",
+        },
+    },
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "Quiz Management",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Dashboard",
+                        "icon": "dashboard",
+                        "link": "/admin/",
+                    },
+                    {
+                        "title": "Quizzes",
+                        "icon": "quiz",
+                        "link": "/admin/quiz/quiz/",
+                    },
+                    {
+                        "title": "Questions",
+                        "icon": "help",
+                        "link": "/admin/quiz/question/",
+                    },
+                    {
+                        "title": "Categories",
+                        "icon": "folder",
+                        "link": "/admin/quiz/category/",
+                    },
+                    {
+                        "title": "Results",
+                        "icon": "leaderboard",
+                        "link": "/admin/quiz/result/",
+                    },
+                ],
+            },
+            {
+                "title": "People & Access",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Users",
+                        "icon": "people",
+                        "link": "/admin/auth/user/",
+                    },
+                    {
+                        "title": "Groups",
+                        "icon": "groups",
+                        "link": "/admin/auth/group/",
+                    },
+                ],
+            },
+            {
+                "title": "QuizArena",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "View Website",
+                        "icon": "language",
+                        "link": "/",
+                    },
+                    {
+                        "title": "Quiz Admin Panel",
+                        "icon": "tune",
+                        "link": "/admin-panel",
+                    },
+                ],
+            },
+        ],
+    },
+}
