@@ -95,6 +95,7 @@ export default function AdminPanel() {
   });
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [selectedQuiz, setSelectedQuiz] = useState(null); // with questions
+  const [timeEdits, setTimeEdits] = useState({}); // quizId -> minutes being typed
 
   const [questionForm, setQuestionForm] = useState({
     text: "",
@@ -179,6 +180,32 @@ export default function AdminPanel() {
     if (ok) {
       setQuizForm({ title: "", description: "", category_id: "", time_limit_minutes: 10 });
       setEditingQuiz(null);
+    }
+  }
+
+  // Adjust one quiz's time limit directly from the list.
+  async function saveQuizTime(quiz) {
+    const minutes = Number(timeEdits[quiz.id] ?? quiz.time_limit_minutes);
+    if (!minutes || minutes < 1) {
+      setError("Time must be at least 1 minute.");
+      return;
+    }
+    const ok = await run(
+      () =>
+        api.put(`/admin/quizzes/${quiz.id}/`, {
+          title: quiz.title,
+          description: quiz.description,
+          category_id: quiz.category_id,
+          time_limit_minutes: minutes,
+        }),
+      `"${quiz.title}" time set to ${minutes} minute${minutes === 1 ? "" : "s"}.`
+    );
+    if (ok) {
+      setTimeEdits((prev) => {
+        const next = { ...prev };
+        delete next[quiz.id];
+        return next;
+      });
     }
   }
 
@@ -581,6 +608,65 @@ export default function AdminPanel() {
                       Delete
                     </Button>
                   </div>
+                </div>
+
+                {/* Time limit: adjust freely, preset or custom minutes */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Time limit
+                  </span>
+                  <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-300 dark:ring-slate-700">
+                    {[5, 10, 15, 20, 30].map((preset) => {
+                      const current = Number(
+                        timeEdits[quiz.id] ?? quiz.time_limit_minutes
+                      );
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() =>
+                            setTimeEdits((prev) => ({
+                              ...prev,
+                              [quiz.id]: preset,
+                            }))
+                          }
+                          className={`px-3 py-1.5 text-sm font-semibold transition ${
+                            current === preset
+                              ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                              : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          {preset}m
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                    Custom
+                    <input
+                      type="number"
+                      min="1"
+                      max="180"
+                      className="w-20 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:ring-indigo-900"
+                      value={timeEdits[quiz.id] ?? quiz.time_limit_minutes}
+                      onChange={(e) =>
+                        setTimeEdits((prev) => ({
+                          ...prev,
+                          [quiz.id]: e.target.value,
+                        }))
+                      }
+                    />
+                    minutes
+                  </label>
+                  <Button
+                    disabled={
+                      Number(timeEdits[quiz.id] ?? quiz.time_limit_minutes) ===
+                      quiz.time_limit_minutes
+                    }
+                    onClick={() => saveQuizTime(quiz)}
+                  >
+                    Save Time
+                  </Button>
                 </div>
 
                 {selectedQuiz?.id === quiz.id && (
