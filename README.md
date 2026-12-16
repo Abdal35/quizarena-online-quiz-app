@@ -104,7 +104,7 @@ erDiagram
 | Frontend | React + Vite, React Router, Axios, Framer Motion |
 | Styling | Tailwind CSS (responsive, dark mode) |
 | Backend | Django 5 — plain `JsonResponse` views, session auth, no REST framework |
-| Database | SQLite by default; Postgres via `DATABASE_URL` |
+| Database | PostgreSQL on Render (permanent); SQLite fallback for local dev |
 | Serving | Gunicorn + WhiteNoise |
 | Deployment | Docker on Render — one service for frontend + API |
 
@@ -195,9 +195,15 @@ One Docker service on Render: Node builds the React frontend, then
 Django + Gunicorn serves the frontend, API, and admin panel from a
 single origin — https://quizarena-ab62.onrender.com
 
-Environment variables: `DJANGO_SECRET_KEY`, `ADMIN_PASSWORD`, and
-optionally `DATABASE_URL` (Postgres) so accounts and results survive
-restarts. Without it, the free instance reseeds demo content on restart.
+**Permanent database:** a Render PostgreSQL database (`quizarena-db`,
+Singapore) is connected through `DATABASE_URL`. Everything is saved in
+it — users (username, email, securely hashed password), quizzes,
+questions, choices, results, and leaderboards. When a user logs in
+again, all their details are exactly as they left them; nothing has to
+be set up again after a restart or sleep.
+
+Environment variables: `DJANGO_SECRET_KEY`, `ADMIN_PASSWORD`,
+`DATABASE_URL`.
 
 ---
 

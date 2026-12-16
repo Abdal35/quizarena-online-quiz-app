@@ -1,12 +1,25 @@
-# Render Blueprint: one free Docker web service for the whole app.
+# Render Blueprint: one free Docker web service + permanent PostgreSQL.
+# Everything is saved in the database: users (username, email, hashed
+# password), quizzes, questions, choices, results and leaderboards —
+# nothing is lost on restart or sleep.
+databases:
+  - name: quizarena-db
+    plan: free
+    region: singapore
+
 services:
   - type: web
     name: quizarena
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./Dockerfile
     envVars:
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: ADMIN_PASSWORD
-        sync: false # set this in the Render dashboard; creates the /admin/ login
+        sync: false # set in the Render dashboard; creates the admin login
+      - key: DATABASE_URL
+        fromDatabase:
+          name: quizarena-db
+          property: connectionString
