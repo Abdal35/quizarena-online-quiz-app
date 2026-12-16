@@ -1,0 +1,134 @@
+/* QuizArena Django admin customization
+   - Sidebar is fixed in place and always visible (never hides)
+   - Sidebar has a distinct dark gradient color, different from the
+     light content theme, and follows the chosen color scheme
+   - Color scheme picker is injected by admin-custom.js */
+
+:root {
+  --qa-accent: #4f46e5;
+  --qa-deep: #1e1b4b;
+}
+
+/* Always show the sidebar, even if Unfold/Alpine tries to hide it */
+div[x-show="sidebarOpen"] {
+  display: block !important;
+}
+
+/* Hide the sidebar collapse toggles — menu stays fixed and visible */
+[x-on\:click="sidebarToggle()"] {
+  display: none !important;
+}
+
+/* Fixed sidebar with its own dark gradient color */
+#nav-sidebar {
+  display: block !important;
+  background: linear-gradient(
+    165deg,
+    var(--qa-deep) 0%,
+    #0f172a 55%,
+    var(--qa-accent) 145%
+  ) !important;
+  border-right: none !important;
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.18);
+}
+
+#nav-sidebar-inner {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+/* Sidebar text and links on the dark background */
+#nav-sidebar-inner a,
+#nav-sidebar-inner span,
+#nav-sidebar-inner p,
+#nav-sidebar-inner h1,
+#nav-sidebar-inner h2,
+#nav-sidebar-inner h3 {
+  color: #e2e8f0 !important;
+}
+
+#nav-sidebar-inner a:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+/* Active menu item in the scheme color */
+#nav-sidebar-inner a[aria-current="page"],
+#nav-sidebar-inner .bg-primary-100,
+#nav-sidebar-inner .dark\:bg-primary-500\/20 {
+  background: var(--qa-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Sidebar search box on dark */
+#nav-sidebar-inner input {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+#nav-sidebar-inner input::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Color scheme picker (injected by JS) */
+.qa-scheme-picker {
+  padding: 16px 20px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.qa-scheme-picker p {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8 !important;
+}
+.qa-scheme-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qa-scheme-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease;
+}
+.qa-scheme-dot:hover {
+  transform: scale(1.12);
+}
+.qa-scheme-dot.qa-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #ffffff;
+}
+.qa-scheme-name {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #cbd5e1 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+/* Small screens: keep the fixed menu visible but narrower,
+   and push content beside it instead of hiding the menu */
+@media (max-width: 1279px) {
+  #nav-sidebar,
+  div[x-show="sidebarOpen"] {
+    width: 220px !important;
+  }
+  #page {
+    padding-left: 220px;
+  }
+}
+@media (max-width: 640px) {
+  #nav-sidebar,
+  div[x-show="sidebarOpen"] {
+    width: 176px !important;
+  }
+  #page {
+    padding-left: 176px;
+  }
+}

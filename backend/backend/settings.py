@@ -8,6 +8,8 @@ login uses Django's built-in session authentication, per the PRD.
 import os
 from pathlib import Path
 
+from django.templatetags.static import static
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Development key. In production set DJANGO_SECRET_KEY in the environment.
@@ -130,6 +132,14 @@ UNFOLD = {
     "SITE_URL": "/",
     "SITE_SYMBOL": "Q",
     "SHOW_HISTORY": True,
+    # QuizArena customization: fixed always-visible sidebar with a
+    # distinct dark gradient + color scheme picker (see quiz/static/quiz/)
+    "STYLES": [
+        lambda request: static("quiz/admin-custom.css"),
+    ],
+    "SCRIPTS": [
+        lambda request: static("quiz/admin-custom.js"),
+    ],
     "SHOW_VIEW_ON_SITE": True,
     "COLORS": {
         "primary": {
@@ -168,6 +178,11 @@ UNFOLD = {
                         "title": "Questions",
                         "icon": "help",
                         "link": "/admin/quiz/question/",
+                    },
+                    {
+                        "title": "Choices",
+                        "icon": "checklist",
+                        "link": "/admin/quiz/choice/",
                     },
                     {
                         "title": "Categories",
