@@ -15,7 +15,7 @@ const cardClass =
 function Button({ children, variant = "primary", className = "", ...props }) {
   const styles = {
     primary:
-      "bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50",
+      "bg-[var(--qa-accent,#4f46e5)] text-white hover:brightness-110 disabled:opacity-50",
     outline:
       "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 disabled:opacity-50",
   };
@@ -70,6 +70,17 @@ const emptyChoices = () => [
   { text: "", is_correct: false },
 ];
 
+
+// Admin panel color schemes — admin picks one, it is remembered.
+const COLOR_SCHEMES = [
+  { id: "indigo", name: "Indigo", accent: "#4f46e5", deep: "#1e1b4b" },
+  { id: "emerald", name: "Emerald", accent: "#059669", deep: "#022c22" },
+  { id: "violet", name: "Violet", accent: "#7c3aed", deep: "#2e1065" },
+  { id: "rose", name: "Rose", accent: "#e11d48", deep: "#4c0519" },
+  { id: "amber", name: "Amber", accent: "#d97706", deep: "#451a03" },
+  { id: "sky", name: "Sky", accent: "#0284c7", deep: "#082f49" },
+];
+
 export default function AdminPanel() {
   const { user } = useAuth();
   const [tab, setTab] = useState("dashboard");
@@ -96,6 +107,15 @@ export default function AdminPanel() {
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [selectedQuiz, setSelectedQuiz] = useState(null); // with questions
   const [timeEdits, setTimeEdits] = useState({}); // quizId -> minutes being typed
+  const [schemeId, setSchemeId] = useState(
+    () => localStorage.getItem("quizarena-admin-scheme") || "indigo"
+  );
+  const scheme =
+    COLOR_SCHEMES.find((item) => item.id === schemeId) || COLOR_SCHEMES[0];
+  function pickScheme(id) {
+    setSchemeId(id);
+    localStorage.setItem("quizarena-admin-scheme", id);
+  }
   const [editingUser, setEditingUser] = useState(null);
   const [userForm, setUserForm] = useState({
     username: "",
@@ -337,12 +357,21 @@ export default function AdminPanel() {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       className="relative left-1/2 w-[100vw] max-w-[1400px] -translate-x-1/2 px-4 py-6 sm:px-6"
+      style={{ "--qa-accent": scheme.accent }}
     >
       <div className="grid items-start gap-6 lg:grid-cols-[264px_1fr]">
         {/* Dark professional sidebar */}
-        <aside className="overflow-hidden rounded-2xl bg-slate-900 text-white shadow-sm lg:sticky lg:top-6">
+        <aside
+          className="sticky top-4 z-40 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl text-white shadow-lg lg:top-6 lg:max-h-[calc(100vh-3rem)]"
+          style={{
+            background: `linear-gradient(165deg, ${scheme.deep} 0%, #0f172a 55%, ${scheme.accent}33 130%)`,
+          }}
+        >
           <div className="flex items-center gap-3 border-b border-white/10 p-5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-lg font-extrabold">
+            <span
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold"
+              style={{ background: scheme.accent }}
+            >
               Q
             </span>
             <div className="min-w-0">
@@ -361,9 +390,14 @@ export default function AdminPanel() {
                   setTab(item.id);
                   setListSearch("");
                 }}
+                style={
+                  tab === item.id
+                    ? { background: scheme.accent, boxShadow: `0 8px 20px -8px ${scheme.accent}` }
+                    : undefined
+                }
                 className={`flex min-w-fit items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition lg:min-w-0 ${
                   tab === item.id
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-950/40"
+                    ? "text-white"
                     : "text-slate-300 hover:bg-white/5 hover:text-white"
                 }`}
               >
@@ -374,7 +408,7 @@ export default function AdminPanel() {
                   </span>
                   <span
                     className={`hidden text-xs lg:block ${
-                      tab === item.id ? "text-indigo-200" : "text-slate-500"
+                      tab === item.id ? "text-white/80" : "text-slate-500"
                     }`}
                   >
                     {item.hint}
@@ -414,6 +448,31 @@ export default function AdminPanel() {
             >
               View Website
             </Link>
+            <div className="mt-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Color Scheme
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {COLOR_SCHEMES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.name}
+                    aria-label={`${item.name} color scheme`}
+                    onClick={() => pickScheme(item.id)}
+                    className={`h-8 w-8 rounded-full transition ${
+                      scheme.id === item.id
+                        ? "ring-2 ring-white ring-offset-2 ring-offset-slate-900"
+                        : "ring-1 ring-white/25 hover:scale-110"
+                    }`}
+                    style={{ background: item.accent }}
+                  />
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-400">
+                Current: <span className="font-semibold text-white">{scheme.name}</span>
+              </p>
+            </div>
             <p className="mt-4 text-xs leading-5 text-slate-400">
               Tip: create a quiz, open its Questions, add 4 choices and mark
               the correct one — students see it instantly.
@@ -424,6 +483,10 @@ export default function AdminPanel() {
         <div className="min-w-0">
           {/* Top bar */}
           <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-white px-6 py-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <span
+              className="hidden h-12 w-1.5 shrink-0 rounded-full sm:block"
+              style={{ background: scheme.accent }}
+            />
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {activeTab ? activeTab.label : "Admin Panel"}
@@ -433,7 +496,24 @@ export default function AdminPanel() {
                 {user ? user.username : "admin"}
               </p>
             </div>
-            <div className="ml-auto flex flex-wrap gap-2">
+            <div className="ml-auto flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5 lg:hidden">
+                {COLOR_SCHEMES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.name}
+                    aria-label={`${item.name} color scheme`}
+                    onClick={() => pickScheme(item.id)}
+                    className={`h-6 w-6 rounded-full transition ${
+                      scheme.id === item.id
+                        ? "ring-2 ring-slate-900 ring-offset-2 dark:ring-white"
+                        : "ring-1 ring-slate-300 hover:scale-110"
+                    }`}
+                    style={{ background: item.accent }}
+                  />
+                ))}
+              </div>
               <Button onClick={() => setTab("quizzes")}>+ Add Quiz</Button>
               <Link
                 to="/quizzes"
@@ -468,7 +548,7 @@ export default function AdminPanel() {
                       : card.label.toLowerCase()
                   )
                 }
-                className="rounded-2xl bg-white p-5 text-left shadow-sm ring-1 ring-slate-200 transition hover:ring-indigo-300 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-indigo-700"
+                className="rounded-2xl border-t-4 border-t-[var(--qa-accent,#4f46e5)] bg-white p-5 text-left shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900 dark:ring-slate-800"
               >
                 <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.tile}`}>
                   <Icon name={card.icon} />
@@ -702,7 +782,7 @@ export default function AdminPanel() {
                           }
                           className={`px-3 py-1.5 text-sm font-semibold transition ${
                             current === preset
-                              ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                              ? "bg-[var(--qa-accent,#4f46e5)] text-white"
                               : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                           }`}
                         >
