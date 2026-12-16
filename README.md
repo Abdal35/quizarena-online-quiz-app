@@ -49,7 +49,6 @@
 | My Results | `/my-results` | Students | Personal attempt history |
 | Admin Login | `/admin-login` | Admin only | Separate professional admin sign-in |
 | Quiz Admin Panel | `/admin-panel` | Admin only | Dashboard, quizzes, time limits, results, users |
-| Django Admin | `/admin/` | Admin only | Full database control with Unfold theme |
 
 ---
 
@@ -63,7 +62,6 @@
 | Leaderboard | Top 10 per quiz, sorted by score then shortest time |
 | Quiz Admin Panel | Stats dashboard, quiz/question/category CRUD, per-quiz time limit (5/10/15/20/30 min or custom), results management |
 | User Management | Edit user, change role, reset password, activate/deactivate login, delete user |
-| Django Admin | Professional Unfold theme, branded sidebar, search, filters, bulk activate/deactivate |
 | Security | `is_correct` never sent before submit, score calculated only on backend, staff-only admin APIs |
 
 ---
@@ -78,14 +76,12 @@ flowchart LR
     subgraph Server["Django Server - one Docker service"]
         API["Plain Django Views<br/>JsonResponse API"]
         Auth["Session Authentication<br/>plus CSRF"]
-        AdminUI["Django Admin<br/>Unfold Theme"]
         Static["WhiteNoise<br/>Serves React Build"]
     end
     DB[("SQLite Database<br/>Categories - Quizzes<br/>Questions - Choices - Results")]
     React -->|"Axios /api/* + CSRF header"| API
     API --> Auth
     API --> DB
-    AdminUI --> DB
     Static --> React
 ```
 
@@ -135,7 +131,6 @@ erDiagram
 | HTTP | Axios | API calls with CSRF handling |
 | Animation | Framer Motion | Smooth page/card transitions |
 | Backend | Django 5 (no REST framework) | `JsonResponse` API + session auth |
-| Admin Theme | Django Unfold | Professional Django admin panel |
 | Database | SQLite | Simple, zero-config storage |
 | Serving | Gunicorn + WhiteNoise | Production app + static files |
 | Deployment | Docker + Render | One service for frontend and API |
@@ -199,18 +194,18 @@ python manage.py seed_quizzes --with-demo-users
 
 ---
 
-## Admin Panels
+## Admin Panel
 
-QuizArena ships with **two** professional admin panels:
+QuizArena has **one** custom-built admin panel (no Django admin panel):
 
 | Panel | URL | Best for |
 | --- | --- | --- |
-| Quiz Admin Panel | `/admin-panel` | Day-to-day work: dashboard, quizzes, questions, time limits, results, user edit/activate/delete |
-| Django Admin | `/admin/` | Full database control with the Unfold theme, bulk actions, groups and permissions |
+| Quiz Admin Panel | `/admin-panel` | Everything: dashboard, quizzes, questions, choices, categories, time limits, results, and full user management (create, edit, activate/deactivate, delete) |
 
 Admin sign-in is separate from student login at
 [`/admin-login`](https://quizarena-ab62.onrender.com/admin-login) — student
-accounts are rejected there.
+accounts are rejected there. The sidebar is fixed and always visible, with
+a color scheme picker (Indigo, Emerald, Violet, Rose, Amber, Sky).
 
 ---
 
@@ -258,7 +253,6 @@ online-quiz-app/
 │   ├── quiz/
 │   │   ├── models.py       # Category, Quiz, Question, Choice, Result
 │   │   ├── views.py        # Student API + admin API (JsonResponse)
-│   │   ├── admin.py        # Professional Django admin (Unfold)
 │   │   ├── tests.py        # 12 API tests
 │   │   └── management/     # seed_quizzes command
 │   └── requirements.txt
@@ -279,7 +273,7 @@ online-quiz-app/
 ## Deployment
 
 The app deploys as **one Docker service**: Node builds the React frontend,
-then Django + Gunicorn serves the frontend, the API, and both admin panels
+then Django + Gunicorn serves the frontend, the API, and the admin panel
 from a single origin.
 
 | Setting | Value |

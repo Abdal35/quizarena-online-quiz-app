@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.contrib import admin
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import include, path, re_path
@@ -13,8 +12,7 @@ def spa(request):
 
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
     path("api/", include("quiz.urls")),
-    # Everything else is a frontend route (but never swallow api/admin/static).
-    re_path(r"^(?!api/|admin/|static/).*$", spa),
+    # Everything else is a frontend route (but never swallow api/static).
+    re_path(r"^(?!api/|static/).*$", spa),
 ]
