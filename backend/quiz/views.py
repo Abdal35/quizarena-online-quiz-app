@@ -609,10 +609,76 @@ def admin_users(request):
                 "username": user.username,
                 "email": user.email,
                 "is_staff": user.is_staff,
+                "is_active": user.is_active,
                 "result_count": user.result_count,
                 "date_joined": user.date_joined.isoformat(),
             }
             for user in users
         ],
         safe=False,
+    )
+
+
+@require_http_methods(["PUT", "DELETE"])
+@api_admin_required
+def admin_user_detail(request, pk):
+    """Edit/update, activate/deactivate, or delete one user (admin only)."""
+    target = get_object_or_404(User, pk=pk)
+    is_self = target.pk == request.user.pk
+
+    if request.method == "DELETE":
+        if is_self:
+            return JsonResponse(
+                {"error": "You cannot delete your own admin account."}, status=400
+            )
+        target.delete()
+        return JsonResponse({"ok": True})
+
+    data, error = _json_body(request)
+    if error:
+        return error
+
+    username = str(data.get("username", target.username)).strip()
+    email = str(data.get("email", target.email)).strip()
+    is_staff = bool(data.get("is_staff", target.is_staff))
+    is_active = bool(data.get("is_active", target.is_active))
+    new_password = str(data.get("new_password", "") or "")
+
+    if not username:
+        return JsonResponse({"error": "Username is required."}, status=400)
+    if User.objects.filter(username=username).exclude(pk=target.pk).exists():
+        return JsonResponse(
+            {"error": "This username is already taken."}, status=400
+        )
+    if email and "@" not in email:
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+    if is_self and not is_active:
+        return JsonResponse(
+            {"error": "You cannot deactivate your own admin account."}, status=400
+        )
+    if is_self and not is_staff:
+        return JsonResponse(
+            {"error": "You cannot remove your own admin access."}, status=400
+        )
+    if new_password:
+        try:
+            validate_password(new_password, user=target)
+        except ValidationError as exc:
+            return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+
+    target.username = username
+    target.email = email
+    target.is_staff = is_staff
+    target.is_active = is_active
+    if new_password:
+        target.set_password(new_password)
+    target.save()
+    return JsonResponse(
+        {
+            "id": target.id,
+            "username": target.username,
+            "email": target.email,
+            "is_staff": target.is_staff,
+            "is_active": target.is_active,
+        }
     )

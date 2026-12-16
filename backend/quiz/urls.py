@@ -25,4 +25,5 @@ urlpatterns = [
     path("admin/results/", views.admin_results),
     path("admin/results/<int:pk>/", views.admin_result_detail),
     path("admin/users/", views.admin_users),
+    path("admin/users/<int:pk>/", views.admin_user_detail),
 ]

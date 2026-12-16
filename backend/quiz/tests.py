@@ -248,3 +248,42 @@ class AdminPanelApiTests(TestCase):
         users = self.client.get("/api/admin/users/").json()
         self.assertEqual({u["username"] for u in users}, {"teacher", "ali"})
         self.assertEqual(self.client.get("/api/admin/results/").json(), [])
+
+    def test_admin_can_edit_deactivate_and_delete_users(self):
+        self.login("teacher", "teacherpass123")
+        url = f"/api/admin/users/{self.student.pk}/"
+
+        # Edit username/email, promote, then deactivate.
+        response = self.client.put(
+            url,
+            data='{"username": "ali2", "email": "ali2@example.com",'
+            ' "is_staff": false, "is_active": false}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.username, "ali2")
+        self.assertFalse(self.student.is_active)
+
+        # Inactive user cannot log in; reactivating restores login.
+        self.client.post("/api/logout/")
+        self.assertEqual(self.login("ali2", "mypassword123").status_code, 400)
+        self.login("teacher", "teacherpass123")
+        self.client.put(
+            url,
+            data='{"username": "ali2", "email": "ali2@example.com",'
+            ' "is_staff": false, "is_active": true}',
+            content_type="application/json",
+        )
+        self.client.post("/api/logout/")
+        self.assertEqual(self.login("ali2", "mypassword123").status_code, 200)
+
+        # Admin cannot delete/deactivate themselves, but can delete others.
+        self.client.post("/api/logout/")
+        self.login("teacher", "teacherpass123")
+        self.assertEqual(
+            self.client.delete(f"/api/admin/users/{self.admin.pk}/").status_code,
+            400,
+        )
+        self.assertEqual(self.client.delete(url).status_code, 200)
+        self.assertFalse(User.objects.filter(pk=self.student.pk).exists())

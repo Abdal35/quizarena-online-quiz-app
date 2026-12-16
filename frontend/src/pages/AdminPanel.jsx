@@ -96,6 +96,14 @@ export default function AdminPanel() {
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [selectedQuiz, setSelectedQuiz] = useState(null); // with questions
   const [timeEdits, setTimeEdits] = useState({}); // quizId -> minutes being typed
+  const [editingUser, setEditingUser] = useState(null);
+  const [userForm, setUserForm] = useState({
+    username: "",
+    email: "",
+    is_staff: false,
+    is_active: true,
+    new_password: "",
+  });
 
   const [questionForm, setQuestionForm] = useState({
     text: "",
@@ -181,6 +189,42 @@ export default function AdminPanel() {
       setQuizForm({ title: "", description: "", category_id: "", time_limit_minutes: 10 });
       setEditingQuiz(null);
     }
+  }
+
+  function startEditUser(u) {
+    setEditingUser(u);
+    setUserForm({
+      username: u.username,
+      email: u.email || "",
+      is_staff: u.is_staff,
+      is_active: u.is_active,
+      new_password: "",
+    });
+  }
+
+  async function saveUser(event) {
+    event.preventDefault();
+    const ok = await run(
+      () => api.put(`/admin/users/${editingUser.id}/`, userForm),
+      `User "${userForm.username}" updated.`
+    );
+    if (ok) setEditingUser(null);
+  }
+
+  // Quick activate / deactivate from the users list.
+  function toggleUserActive(u) {
+    run(
+      () =>
+        api.put(`/admin/users/${u.id}/`, {
+          username: u.username,
+          email: u.email || "",
+          is_staff: u.is_staff,
+          is_active: !u.is_active,
+        }),
+      u.is_active
+        ? `"${u.username}" deactivated — they cannot log in now.`
+        : `"${u.username}" activated — they can log in again.`
+    );
   }
 
   // Adjust one quiz's time limit directly from the list.
@@ -979,53 +1023,223 @@ export default function AdminPanel() {
 
       {/* ---------------------------------------------------------- Users */}
       {tab === "users" && (
-        <div className={`${cardClass} overflow-x-auto`}>
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-lg font-bold tracking-tight">Registered Users</h2>
-            <input
-              className={`${inputClass} ml-auto w-auto min-w-[200px]`}
-              placeholder="Search user…"
-              value={listSearch}
-              onChange={(e) => setListSearch(e.target.value)}
-            />
-          </div>
-          <table className="mt-4 w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-800/60">
-              <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                <th className="py-2 pr-3 font-semibold">Username</th>
-                <th className="py-2 pr-3 font-semibold">Email</th>
-                <th className="py-2 pr-3 font-semibold">Role</th>
-                <th className="py-2 pr-3 font-semibold">Quizzes Taken</th>
-                <th className="py-2 font-semibold">Joined</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredUsers.map((user) => (
-                <tr
-                  key={user.id}
-                  className="border-b border-slate-100 last:border-0 dark:border-slate-800"
-                >
-                  <td className="py-2.5 pr-3 font-semibold">{user.username}</td>
-                  <td className="py-2.5 pr-3">{user.email || "—"}</td>
-                  <td className="py-2.5 pr-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        user.is_staff
-                          ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
-                          : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
-                      }`}
-                    >
-                      {user.is_staff ? "Admin" : "Student"}
+        <div className="space-y-6">
+          {editingUser && (
+            <form onSubmit={saveUser} className={cardClass}>
+              <h2 className="text-lg font-bold tracking-tight">
+                Edit User — {editingUser.username}
+              </h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Username</label>
+                  <input
+                    className={inputClass}
+                    required
+                    value={userForm.username}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, username: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Email</label>
+                  <input
+                    className={inputClass}
+                    type="email"
+                    value={userForm.email}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, email: e.target.value })
+                    }
+                    placeholder="student@example.com"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Role</label>
+                  <select
+                    className={inputClass}
+                    value={userForm.is_staff ? "admin" : "student"}
+                    onChange={(e) =>
+                      setUserForm({
+                        ...userForm,
+                        is_staff: e.target.value === "admin",
+                      })
+                    }
+                  >
+                    <option value="student">Student</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Status</label>
+                  <select
+                    className={inputClass}
+                    value={userForm.is_active ? "active" : "inactive"}
+                    onChange={(e) =>
+                      setUserForm({
+                        ...userForm,
+                        is_active: e.target.value === "active",
+                      })
+                    }
+                  >
+                    <option value="active">Active (can log in)</option>
+                    <option value="inactive">Inactive (cannot log in)</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-sm font-semibold">
+                    New Password{" "}
+                    <span className="font-normal text-slate-400">
+                      (leave empty to keep the old password)
                     </span>
-                  </td>
-                  <td className="py-2.5 pr-3 tabular-nums">{user.result_count}</td>
-                  <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                    {new Date(user.date_joined).toLocaleDateString()}
-                  </td>
+                  </label>
+                  <input
+                    className={inputClass}
+                    type="password"
+                    autoComplete="new-password"
+                    value={userForm.new_password}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, new_password: e.target.value })
+                    }
+                    placeholder="Only fill if resetting the password"
+                  />
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button type="submit">Update User</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingUser(null)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+
+          <div className={`${cardClass} overflow-x-auto`}>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-bold tracking-tight">Registered Users</h2>
+              <input
+                className={`${inputClass} ml-auto w-auto min-w-[200px]`}
+                placeholder="Search user…"
+                value={listSearch}
+                onChange={(e) => setListSearch(e.target.value)}
+              />
+            </div>
+            <table className="mt-4 w-full min-w-[820px] text-left text-sm">
+              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-800/60">
+                <tr className="border-b border-slate-200 dark:border-slate-800">
+                  <th className="px-3 py-2.5 font-semibold">Username</th>
+                  <th className="px-3 py-2.5 font-semibold">Email</th>
+                  <th className="px-3 py-2.5 font-semibold">Role</th>
+                  <th className="px-3 py-2.5 font-semibold">Status</th>
+                  <th className="px-3 py-2.5 font-semibold">Quizzes Taken</th>
+                  <th className="px-3 py-2.5 font-semibold">Joined</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredUsers.map((u) => {
+                  const isSelf = user && u.username === user.username;
+                  return (
+                    <tr
+                      key={u.id}
+                      className="border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
+                    >
+                      <td className="px-3 py-3 font-semibold">
+                        {u.username}
+                        {isSelf && (
+                          <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                            You
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">{u.email || "—"}</td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            u.is_staff
+                              ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                              : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                          }`}
+                        >
+                          {u.is_staff ? "Admin" : "Student"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            u.is_active
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                              : "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              u.is_active ? "bg-emerald-500" : "bg-rose-500"
+                            }`}
+                          />
+                          {u.is_active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 tabular-nums">{u.result_count}</td>
+                      <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
+                        {new Date(u.date_joined).toLocaleDateString()}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEditUser(u)}
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            onClick={() => toggleUserActive(u)}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                              u.is_active
+                                ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30"
+                                : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30"
+                            }`}
+                          >
+                            {u.is_active ? "Deactivate" : "Activate"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Delete user "${u.username}"? Their results will also be deleted.`
+                                )
+                              ) {
+                                run(
+                                  () => api.delete(`/admin/users/${u.id}/`),
+                                  `User "${u.username}" deleted.`
+                                );
+                              }
+                            }}
+                            className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filteredUsers.length === 0 && (
+              <p className="py-8 text-center text-sm text-slate-500">
+                No user found. Try another search.
+              </p>
+            )}
+          </div>
         </div>
       )}
         </div>
