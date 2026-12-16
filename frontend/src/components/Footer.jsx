@@ -68,13 +68,14 @@ export default function Footer() {
                     My Results
                   </Link>
                 </li>
-                {user.is_staff && (
-                  <li>
-                    <Link to="/admin-panel" className={linkClass}>
-                      Admin Panel
-                    </Link>
-                  </li>
-                )}
+                <li>
+                  <Link
+                    to={user.is_staff ? "/admin-panel" : "/admin-login"}
+                    className={linkClass}
+                  >
+                    {user.is_staff ? "Admin Panel" : "Admin Login"}
+                  </Link>
+                </li>
               </>
             ) : (
               <>
@@ -86,6 +87,11 @@ export default function Footer() {
                 <li>
                   <Link to="/register" className={linkClass}>
                     Create Account
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/admin-login" className={linkClass}>
+                    Admin Login
                   </Link>
                 </li>
               </>

@@ -257,11 +257,11 @@ export default function AdminPanel() {
   // ------------------------------------------------------------------ UI
   const statCards = stats
     ? [
-        { icon: "users", label: "Users", value: stats.total_users },
-        { icon: "categories", label: "Categories", value: stats.total_categories },
-        { icon: "quizzes", label: "Quizzes", value: stats.total_quizzes },
-        { icon: "quizzes", label: "Questions", value: stats.total_questions },
-        { icon: "results", label: "Results", value: stats.total_results },
+        { icon: "users", label: "Users", value: stats.total_users, tile: "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400" },
+        { icon: "categories", label: "Categories", value: stats.total_categories, tile: "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400" },
+        { icon: "quizzes", label: "Quizzes", value: stats.total_quizzes, tile: "bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400" },
+        { icon: "quizzes", label: "Questions", value: stats.total_questions, tile: "bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400" },
+        { icon: "results", label: "Results", value: stats.total_results, tile: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400" },
       ]
     : [];
 
@@ -286,44 +286,30 @@ export default function AdminPanel() {
     `${u.username} ${u.email}`.toLowerCase().includes(listSearch.trim().toLowerCase())
   );
 
+  const activeTab = TABS.find((item) => item.id === tab);
+
   return (
     <motion.section
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="py-8"
+      className="relative left-1/2 w-[100vw] max-w-[1400px] -translate-x-1/2 px-4 py-6 sm:px-6"
     >
-      {/* Professional header */}
-      <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-400">
-            QuizArena Administration
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Admin Panel
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Signed in as {user ? user.username : "admin"} · Manage quizzes,
-            questions, results and users.
-          </p>
-        </div>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button onClick={() => setTab("quizzes")}>+ Add Quiz</Button>
-          <Link
-            to="/quizzes"
-            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            View Website
-          </Link>
-        </div>
-      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[264px_1fr]">
+        {/* Dark professional sidebar */}
+        <aside className="overflow-hidden rounded-2xl bg-slate-900 text-white shadow-sm lg:sticky lg:top-6">
+          <div className="flex items-center gap-3 border-b border-white/10 p-5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-lg font-extrabold">
+              Q
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-bold leading-tight">QuizArena</p>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                Administration
+              </p>
+            </div>
+          </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[250px_1fr]">
-        {/* Sidebar menu */}
-        <aside className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800 lg:sticky lg:top-4">
-          <p className="px-3 pb-2 pt-1 text-xs font-bold uppercase tracking-wider text-slate-400">
-            Menu
-          </p>
-          <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
+          <nav className="flex gap-1.5 overflow-x-auto p-3 lg:flex-col lg:overflow-visible">
             {TABS.map((item) => (
               <button
                 key={item.id}
@@ -331,20 +317,20 @@ export default function AdminPanel() {
                   setTab(item.id);
                   setListSearch("");
                 }}
-                className={`flex min-w-fit items-center gap-3 rounded-lg px-4 py-3 text-left transition lg:min-w-0 ${
+                className={`flex min-w-fit items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition lg:min-w-0 ${
                   tab === item.id
-                    ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                    : "text-slate-700 hover:bg-indigo-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-950/40"
+                    : "text-slate-300 hover:bg-white/5 hover:text-white"
                 }`}
               >
-                <Icon name={item.icon} />
+                <Icon name={item.icon} className="h-5 w-5 shrink-0" />
                 <span className="flex-1">
-                  <span className="block text-sm font-bold leading-tight">
+                  <span className="block text-sm font-semibold leading-tight">
                     {item.label}
                   </span>
                   <span
                     className={`hidden text-xs lg:block ${
-                      tab === item.id ? "text-slate-400 dark:text-slate-500" : "text-slate-400"
+                      tab === item.id ? "text-indigo-200" : "text-slate-500"
                     }`}
                   >
                     {item.hint}
@@ -352,10 +338,10 @@ export default function AdminPanel() {
                 </span>
                 {tabCounts[item.id] !== undefined && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
                       tab === item.id
-                        ? "bg-white/15 text-white dark:bg-slate-900/10 dark:text-slate-900"
-                        : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                        ? "bg-white/20 text-white"
+                        : "bg-white/10 text-slate-300"
                     }`}
                   >
                     {tabCounts[item.id]}
@@ -364,16 +350,56 @@ export default function AdminPanel() {
               </button>
             ))}
           </nav>
-          <div className="mt-3 hidden rounded-lg bg-slate-50 p-4 text-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700 lg:block">
-            <p className="font-bold">Quick tip</p>
-            <p className="mt-1 text-slate-500 dark:text-slate-400">
-              Create a quiz, open its Questions, add 4 choices and mark the
-              correct one — students see it instantly.
+
+          <div className="hidden border-t border-white/10 p-5 lg:block">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold uppercase">
+                {(user ? user.username : "a").slice(0, 1)}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {user ? user.username : "admin"}
+                </p>
+                <p className="text-xs text-slate-400">Administrator</p>
+              </div>
+              <span className="ml-auto h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400" />
+            </div>
+            <Link
+              to="/quizzes"
+              className="mt-4 flex items-center justify-center rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/15"
+            >
+              View Website
+            </Link>
+            <p className="mt-4 text-xs leading-5 text-slate-400">
+              Tip: create a quiz, open its Questions, add 4 choices and mark
+              the correct one — students see it instantly.
             </p>
           </div>
         </aside>
 
         <div className="min-w-0">
+          {/* Top bar */}
+          <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-white px-6 py-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {activeTab ? activeTab.label : "Admin Panel"}
+              </h1>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                {activeTab ? activeTab.hint : ""} · Signed in as{" "}
+                {user ? user.username : "admin"}
+              </p>
+            </div>
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button onClick={() => setTab("quizzes")}>+ Add Quiz</Button>
+              <Link
+                to="/quizzes"
+                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
+              >
+                View Website
+              </Link>
+            </div>
+          </div>
+
       {error && (
         <p className="mb-5 rounded-2xl bg-red-50 px-4 py-3 font-medium text-red-600 dark:bg-red-500/10 dark:text-red-400">
           {error}
@@ -382,7 +408,7 @@ export default function AdminPanel() {
 
       {/* ------------------------------------------------------ Dashboard */}
       {tab === "dashboard" && (
-        <div className="mt-6 space-y-6">
+        <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {statCards.map((card, index) => (
               <motion.button
@@ -400,7 +426,7 @@ export default function AdminPanel() {
                 }
                 className="rounded-2xl bg-white p-5 text-left shadow-sm ring-1 ring-slate-200 transition hover:ring-indigo-300 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-indigo-700"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.tile}`}>
                   <Icon name={card.icon} />
                 </span>
                 <p className="mt-3 text-3xl font-bold tabular-nums text-slate-900 dark:text-white">
@@ -415,7 +441,7 @@ export default function AdminPanel() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className={cardClass}>
-              <h2 className="text-xl font-extrabold">Recent Results</h2>
+              <h2 className="text-lg font-bold tracking-tight">Recent Results</h2>
               {stats?.recent_results.length ? (
                 <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
                   {stats.recent_results.map((r) => (
@@ -438,7 +464,7 @@ export default function AdminPanel() {
             </div>
 
             <div className={cardClass}>
-              <h2 className="text-xl font-extrabold">Quizzes Overview</h2>
+              <h2 className="text-lg font-bold tracking-tight">Quizzes Overview</h2>
               <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
                 {(stats?.quizzes || []).map((quiz) => (
                   <li key={quiz.id} className="flex items-center gap-3 py-2.5 text-sm">
@@ -461,7 +487,7 @@ export default function AdminPanel() {
       {tab === "quizzes" && (
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[380px_1fr]">
           <form onSubmit={saveQuiz} className={cardClass}>
-            <h2 className="text-xl font-extrabold">
+            <h2 className="text-lg font-bold tracking-tight">
               {editingQuiz ? "Edit Quiz" : "Add New Quiz"}
             </h2>
             <div className="mt-4 space-y-3">
@@ -611,7 +637,7 @@ export default function AdminPanel() {
                 </div>
 
                 {/* Time limit: adjust freely, preset or custom minutes */}
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100 dark:bg-slate-800/50 dark:ring-slate-800">
                   <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Time limit
                   </span>
@@ -812,7 +838,7 @@ export default function AdminPanel() {
       {tab === "categories" && (
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[380px_1fr]">
           <form onSubmit={saveCategory} className={cardClass}>
-            <h2 className="text-xl font-extrabold">
+            <h2 className="text-lg font-bold tracking-tight">
               {editingCategory ? "Edit Category" : "Add Category"}
             </h2>
             <input
@@ -842,7 +868,7 @@ export default function AdminPanel() {
           </form>
 
           <div className={cardClass}>
-            <h2 className="text-xl font-extrabold">All Categories</h2>
+            <h2 className="text-lg font-bold tracking-tight">All Categories</h2>
             <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
               {categories.map((category) => (
                 <li key={category.id} className="flex items-center gap-3 py-3">
@@ -889,7 +915,7 @@ export default function AdminPanel() {
       {tab === "results" && (
         <div className={`${cardClass} overflow-x-auto`}>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-extrabold">Student Results</h2>
+            <h2 className="text-lg font-bold tracking-tight">Student Results</h2>
             <input
               className={`${inputClass} ml-auto w-auto min-w-[200px]`}
               placeholder="Search student or quiz…"
@@ -901,7 +927,7 @@ export default function AdminPanel() {
             <p className="mt-4 text-sm text-slate-500">No results yet.</p>
           ) : (
             <table className="mt-4 w-full min-w-[640px] text-left text-sm">
-              <thead>
+              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-800/60">
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   <th className="py-2 pr-3 font-semibold">Student</th>
                   <th className="py-2 pr-3 font-semibold">Quiz</th>
@@ -955,7 +981,7 @@ export default function AdminPanel() {
       {tab === "users" && (
         <div className={`${cardClass} overflow-x-auto`}>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-extrabold">Registered Users</h2>
+            <h2 className="text-lg font-bold tracking-tight">Registered Users</h2>
             <input
               className={`${inputClass} ml-auto w-auto min-w-[200px]`}
               placeholder="Search user…"
@@ -964,7 +990,7 @@ export default function AdminPanel() {
             />
           </div>
           <table className="mt-4 w-full min-w-[640px] text-left text-sm">
-            <thead>
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-800/60">
               <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
                 <th className="py-2 pr-3 font-semibold">Username</th>
                 <th className="py-2 pr-3 font-semibold">Email</th>

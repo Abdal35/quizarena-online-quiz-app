@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 import Footer from "./components/Footer.jsx";
 import Navbar from "./components/Navbar.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import AdminLogin from "./pages/AdminLogin.jsx";
 import AdminPanel from "./pages/AdminPanel.jsx";
 import Home from "./pages/Home.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
@@ -71,6 +72,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/admin-login" element={<AdminLogin />} />
           <Route
             path="/admin-panel"
             element={
