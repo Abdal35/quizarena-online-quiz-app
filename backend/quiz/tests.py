@@ -315,3 +315,22 @@ class AdminPanelApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         result.refresh_from_db()
         self.assertEqual((result.score, result.time_taken_seconds), (8, 90))
+
+    def test_login_case_insensitive_and_clear_errors(self):
+        # Register auto-logs in and normalizes the username.
+        response = post_json(
+            self.client, "/api/register/",
+            {"username": "SaraKhan", "email": "s@example.com",
+             "password": "sarapassword123"},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.client.get("/api/me/").json()["username"], "sarakhan")
+        self.client.post("/api/logout/")
+        # Same user, different letter case: must log in, not "wrong password".
+        self.assertEqual(self.login("SARAKHAN", "sarapassword123").status_code, 200)
+        self.client.post("/api/logout/")
+        # Unknown account and wrong password get different, clear messages.
+        missing = self.login("nobody99", "whatever123")
+        self.assertIn("Account not found", missing.json()["error"])
+        wrong = self.login("sarakhan", "wrongpass123")
+        self.assertIn("Wrong password", wrong.json()["error"])

@@ -9,7 +9,7 @@ const inputClass =
   "w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-indigo-900";
 
 export default function Register() {
-  const { register, login } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: "", email: "", password: "" });
   const [error, setError] = useState("");
@@ -21,7 +21,7 @@ export default function Register() {
     setBusy(true);
     try {
       await register(form.username.trim(), form.email.trim(), form.password);
-      await login(form.username.trim(), form.password); // straight into the app
+      // Backend logs the new user in immediately — straight into the app.
       navigate("/quizzes");
     } catch (err) {
       setError(errorMessage(err, "Could not register. Please try again."));

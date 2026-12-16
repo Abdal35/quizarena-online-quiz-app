@@ -54,21 +54,25 @@ def register(request):
     data, error = _json_body(request)
     if error:
         return error
-    username = str(data.get("username", "")).strip()
+    # Usernames are case-insensitive: "Ali", "ALI" and "ali" are one account.
+    username = str(data.get("username", "")).strip().lower()
     email = str(data.get("email", "")).strip()
     password = data.get("password", "")
     if not username or not password:
         return JsonResponse(
             {"error": "Username and password are required"}, status=400
         )
-    if User.objects.filter(username=username).exists():
+    if User.objects.filter(username__iexact=username).exists():
         return JsonResponse({"error": "This username is taken"}, status=400)
     try:
         validate_password(password)
     except ValidationError as exc:
         return JsonResponse({"error": " ".join(exc.messages)}, status=400)
-    User.objects.create_user(username=username, email=email, password=password)
-    return JsonResponse({"username": username}, status=201)
+    user = User.objects.create_user(username=username, email=email, password=password)
+    login(request, user)  # straight into the app, session cookie set
+    return JsonResponse(
+        {"username": user.username, "is_staff": user.is_staff}, status=201
+    )
 
 
 @require_POST
@@ -76,11 +80,27 @@ def login_view(request):
     data, error = _json_body(request)
     if error:
         return error
-    user = authenticate(
-        request, username=data.get("username"), password=data.get("password")
-    )
+    username = str(data.get("username", "")).strip()
+    password = data.get("password", "")
+    # Case-insensitive username lookup ("Ali" can log in as "ali").
+    account = User.objects.filter(username__iexact=username).first()
+    if account is None:
+        return JsonResponse(
+            {
+                "error": "Account not found. Please register first — "
+                "on the free demo server, old accounts are cleared "
+                "when the server restarts."
+            },
+            status=400,
+        )
+    if not account.is_active:
+        return JsonResponse(
+            {"error": "This account is inactive. Please contact the admin."},
+            status=400,
+        )
+    user = authenticate(request, username=account.username, password=password)
     if user is None:
-        return JsonResponse({"error": "Wrong username or password"}, status=400)
+        return JsonResponse({"error": "Wrong password. Please try again."}, status=400)
     login(request, user)
     return JsonResponse(
         {"username": user.username, "is_staff": user.is_staff}
@@ -663,7 +683,7 @@ def admin_user_detail(request, pk):
     if error:
         return error
 
-    username = str(data.get("username", target.username)).strip()
+    username = str(data.get("username", target.username)).strip().lower()
     email = str(data.get("email", target.email)).strip()
     is_staff = bool(data.get("is_staff", target.is_staff))
     is_active = bool(data.get("is_active", target.is_active))
@@ -714,7 +734,7 @@ def _admin_create_user(request):
     data, error = _json_body(request)
     if error:
         return error
-    username = str(data.get("username", "")).strip()
+    username = str(data.get("username", "")).strip().lower()
     email = str(data.get("email", "")).strip()
     password = str(data.get("password", "") or "")
     is_staff = bool(data.get("is_staff", False))

@@ -86,6 +86,17 @@ DATABASES = {
     }
 }
 
+# Permanent database (recommended for real users): set DATABASE_URL to a
+# free Postgres URL (e.g. Neon/Supabase) and accounts/results survive
+# restarts. Without it, free hosting resets the SQLite file on restart,
+# which is why registered users used to disappear ("wrong password").
+if os.environ.get("DATABASE_URL"):
+    import dj_database_url
+
+    DATABASES["default"] = dj_database_url.config(
+        conn_max_age=600, ssl_require=True
+    )
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -115,5 +126,14 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # sees one origin and the session/CSRF cookies just work (no CORS needed).
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False  # Axios must read the csrftoken cookie.
+# Keep users logged in across refreshes and browser restarts (30 days).
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_AGE = 60 * 60 * 24 * 30
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 

@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
   async function register(username, email, password) {
     await api.get("/csrf/");
     const { data } = await api.post("/register/", { username, email, password });
+    setUser(data); // register also logs the user in on the backend
     return data;
   }
 
