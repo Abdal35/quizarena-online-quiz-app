@@ -589,16 +589,41 @@ def admin_results(request):
     )
 
 
-@require_http_methods(["DELETE"])
+@require_http_methods(["PUT", "DELETE"])
 @api_admin_required
 def admin_result_detail(request, pk):
-    get_object_or_404(Result, pk=pk).delete()
-    return JsonResponse({"ok": True})
+    """Edit a result's score/time, or delete it (admin only)."""
+    result = get_object_or_404(Result, pk=pk)
+    if request.method == "DELETE":
+        result.delete()
+        return JsonResponse({"ok": True})
+
+    data, error = _json_body(request)
+    if error:
+        return error
+    try:
+        score = int(data.get("score", result.score))
+        total = int(data.get("total", result.total))
+        time_taken = int(data.get("time_taken_seconds", result.time_taken_seconds))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Score, total and time must be numbers."}, status=400)
+    if total < 1 or score < 0 or score > total or time_taken < 0:
+        return JsonResponse(
+            {"error": "Score must be between 0 and total, and time cannot be negative."},
+            status=400,
+        )
+    result.score = score
+    result.total = total
+    result.time_taken_seconds = time_taken
+    result.save()
+    return JsonResponse({"ok": True, "score": score, "total": total})
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 @api_admin_required
 def admin_users(request):
+    if request.method == "POST":
+        return _admin_create_user(request)
     users = User.objects.annotate(result_count=Count("results")).order_by(
         "-date_joined"
     )
@@ -681,4 +706,46 @@ def admin_user_detail(request, pk):
             "is_staff": target.is_staff,
             "is_active": target.is_active,
         }
+    )
+
+
+def _admin_create_user(request):
+    """Create a new student/admin user from the admin panel."""
+    data, error = _json_body(request)
+    if error:
+        return error
+    username = str(data.get("username", "")).strip()
+    email = str(data.get("email", "")).strip()
+    password = str(data.get("password", "") or "")
+    is_staff = bool(data.get("is_staff", False))
+    is_active = bool(data.get("is_active", True))
+
+    if not username or not password:
+        return JsonResponse(
+            {"error": "Username and password are required."}, status=400
+        )
+    if User.objects.filter(username=username).exists():
+        return JsonResponse({"error": "This username is already taken."}, status=400)
+    if email and "@" not in email:
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+    try:
+        validate_password(password)
+    except ValidationError as exc:
+        return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+
+    user = User.objects.create_user(
+        username=username, email=email, password=password
+    )
+    user.is_staff = is_staff
+    user.is_active = is_active
+    user.save()
+    return JsonResponse(
+        {
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "is_staff": user.is_staff,
+            "is_active": user.is_active,
+        },
+        status=201,
     )

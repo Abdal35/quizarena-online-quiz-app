@@ -117,6 +117,14 @@ export default function AdminPanel() {
     localStorage.setItem("quizarena-admin-scheme", id);
   }
   const [editingUser, setEditingUser] = useState(null);
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [newUser, setNewUser] = useState({
+    username: "", email: "", password: "", is_staff: false, is_active: true,
+  });
+  const [editingResult, setEditingResult] = useState(null);
+  const [resultForm, setResultForm] = useState({
+    score: 0, total: 10, time_taken_seconds: 0,
+  });
   const [userForm, setUserForm] = useState({
     username: "",
     email: "",
@@ -209,6 +217,34 @@ export default function AdminPanel() {
       setQuizForm({ title: "", description: "", category_id: "", time_limit_minutes: 10 });
       setEditingQuiz(null);
     }
+  }
+
+  async function createUser(event) {
+    event.preventDefault();
+    const ok = await run(
+      () => api.post("/admin/users/", newUser),
+      `User "${newUser.username}" created.`
+    );
+    if (ok) {
+      setShowAddUser(false);
+      setNewUser({ username: "", email: "", password: "", is_staff: false, is_active: true });
+    }
+  }
+
+  function startEditResult(r) {
+    setEditingResult(r);
+    setResultForm({
+      score: r.score, total: r.total, time_taken_seconds: r.time_taken_seconds,
+    });
+  }
+
+  async function saveResult(event) {
+    event.preventDefault();
+    const ok = await run(
+      () => api.put(`/admin/results/${editingResult.id}/`, resultForm),
+      "Result updated."
+    );
+    if (ok) setEditingResult(null);
   }
 
   function startEditUser(u) {
@@ -1037,6 +1073,40 @@ export default function AdminPanel() {
 
       {/* -------------------------------------------------------- Results */}
       {tab === "results" && (
+        <div className="space-y-6">
+          {editingResult && (
+            <form onSubmit={saveResult} className={cardClass}>
+              <h2 className="text-lg font-bold tracking-tight">
+                Edit Result — {editingResult.username} · {editingResult.quiz_title}
+              </h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Score</label>
+                  <input type="number" min="0" className={inputClass} required
+                    value={resultForm.score}
+                    onChange={(e) => setResultForm({ ...resultForm, score: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Total Questions</label>
+                  <input type="number" min="1" className={inputClass} required
+                    value={resultForm.total}
+                    onChange={(e) => setResultForm({ ...resultForm, total: e.target.value })} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Time Taken (seconds)</label>
+                  <input type="number" min="0" className={inputClass} required
+                    value={resultForm.time_taken_seconds}
+                    onChange={(e) => setResultForm({ ...resultForm, time_taken_seconds: e.target.value })} />
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button type="submit">Update Result</Button>
+                <Button type="button" variant="outline" onClick={() => setEditingResult(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
         <div className={`${cardClass} overflow-x-auto`}>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-bold tracking-tight">Student Results</h2>
@@ -1080,6 +1150,12 @@ export default function AdminPanel() {
                     </td>
                     <td className="py-2.5">
                       <button
+                        className="mr-3 font-semibold text-[var(--qa-accent,#4f46e5)] hover:underline"
+                        onClick={() => startEditResult(r)}
+                      >
+                        Edit
+                      </button>
+                      <button
                         className="font-semibold text-red-600 hover:underline"
                         onClick={() => {
                           if (window.confirm("Delete this result?")) {
@@ -1099,11 +1175,74 @@ export default function AdminPanel() {
             </table>
           )}
         </div>
+        </div>
       )}
 
       {/* ---------------------------------------------------------- Users */}
       {tab === "users" && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Create, edit, activate, deactivate or delete any user.
+            </p>
+            <Button className="ml-auto" onClick={() => setShowAddUser((v) => !v)}>
+              {showAddUser ? "Close" : "+ Add User"}
+            </Button>
+          </div>
+
+          {showAddUser && (
+            <form onSubmit={createUser} className={cardClass}>
+              <h2 className="text-lg font-bold tracking-tight">Add New User</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Username</label>
+                  <input className={inputClass} required value={newUser.username}
+                    onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
+                    placeholder="e.g. sara" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Email</label>
+                  <input className={inputClass} type="email" value={newUser.email}
+                    onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                    placeholder="student@example.com" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-semibold">Password</label>
+                  <input className={inputClass} type="password" required autoComplete="new-password"
+                    value={newUser.password}
+                    onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                    placeholder="Set a password for this user" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold">Role</label>
+                    <select className={inputClass}
+                      value={newUser.is_staff ? "admin" : "student"}
+                      onChange={(e) => setNewUser({ ...newUser, is_staff: e.target.value === "admin" })}>
+                      <option value="student">Student</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold">Status</label>
+                    <select className={inputClass}
+                      value={newUser.is_active ? "active" : "inactive"}
+                      onChange={(e) => setNewUser({ ...newUser, is_active: e.target.value === "active" })}>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button type="submit">Create User</Button>
+                <Button type="button" variant="outline" onClick={() => setShowAddUser(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+
           {editingUser && (
             <form onSubmit={saveUser} className={cardClass}>
               <h2 className="text-lg font-bold tracking-tight">

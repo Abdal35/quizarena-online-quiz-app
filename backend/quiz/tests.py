@@ -287,3 +287,31 @@ class AdminPanelApiTests(TestCase):
         )
         self.assertEqual(self.client.delete(url).status_code, 200)
         self.assertFalse(User.objects.filter(pk=self.student.pk).exists())
+
+    def test_admin_can_create_user_and_edit_result(self):
+        self.login("teacher", "teacherpass123")
+        created = post_json(
+            self.client,
+            "/api/admin/users/",
+            {"username": "sara", "email": "sara@example.com",
+             "password": "sarapassword123", "is_staff": False, "is_active": True},
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertTrue(User.objects.filter(username="sara").exists())
+
+        quiz = Quiz.objects.create(
+            title="T", description="d", category=self.category,
+            time_limit_minutes=5,
+        )
+        result = Result.objects.create(
+            user=self.student, quiz=quiz, score=3, total=10,
+            time_taken_seconds=120,
+        )
+        response = self.client.put(
+            f"/api/admin/results/{result.pk}/",
+            data='{"score": 8, "total": 10, "time_taken_seconds": 90}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        result.refresh_from_db()
+        self.assertEqual((result.score, result.time_taken_seconds), (8, 90))
