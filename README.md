@@ -24,6 +24,10 @@ through the Vite proxy and gets JSON back.
 - Instant score, percentage, pass (50%+) or try again, answer review
 - Leaderboard per quiz (top 10: highest score, then shortest time)
 - My Results history, dark mode, Framer Motion animations
+- Professional footer on every page (quick links, categories, how it works)
+- In-app **Admin Panel** at `/admin-panel` (staff login): dashboard stats,
+  manage categories, quizzes and questions/choices, view/delete results,
+  see registered users. Django's built-in admin also remains at `/admin/`
 - Admin adds categories, quizzes, questions and choices at `/admin/`
   (choices are edited inline on the question page)
 - Retaking a quiz keeps your higher score

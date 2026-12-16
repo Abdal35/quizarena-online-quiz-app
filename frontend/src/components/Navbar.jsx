@@ -48,6 +48,11 @@ export default function Navbar() {
               <NavLink to="/my-results" className={linkClass}>
                 My Results
               </NavLink>
+              {user.is_staff && (
+                <NavLink to="/admin-panel" className={linkClass}>
+                  ⚙️ Admin Panel
+                </NavLink>
+              )}
             </>
           )}
         </nav>

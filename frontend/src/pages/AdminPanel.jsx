@@ -1,0 +1,749 @@
+import { motion } from "framer-motion";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import api, { errorMessage } from "../api/axios.js";
+import Button from "../components/Button.jsx";
+import { formatTime } from "../components/Timer.jsx";
+
+const inputClass =
+  "w-full rounded-2xl border border-slate-300 bg-white px-4 py-2.5 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-indigo-900";
+const cardClass =
+  "rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800";
+
+const TABS = [
+  { id: "dashboard", label: "📊 Dashboard" },
+  { id: "quizzes", label: "📝 Quizzes" },
+  { id: "categories", label: "🗂️ Categories" },
+  { id: "results", label: "🏆 Results" },
+  { id: "users", label: "👥 Users" },
+];
+
+const emptyChoices = () => [
+  { text: "", is_correct: true },
+  { text: "", is_correct: false },
+  { text: "", is_correct: false },
+  { text: "", is_correct: false },
+];
+
+export default function AdminPanel() {
+  const [tab, setTab] = useState("dashboard");
+  const [stats, setStats] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [quizzes, setQuizzes] = useState([]);
+  const [results, setResults] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const [categoryName, setCategoryName] = useState("");
+  const [editingCategory, setEditingCategory] = useState(null);
+
+  const [quizForm, setQuizForm] = useState({
+    title: "",
+    description: "",
+    category_id: "",
+    time_limit_minutes: 10,
+  });
+  const [editingQuiz, setEditingQuiz] = useState(null);
+  const [selectedQuiz, setSelectedQuiz] = useState(null); // with questions
+
+  const [questionForm, setQuestionForm] = useState({
+    text: "",
+    choices: emptyChoices(),
+  });
+  const [editingQuestion, setEditingQuestion] = useState(null);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [statsRes, catRes, quizRes, resultRes, userRes] = await Promise.all([
+        api.get("/admin/stats/"),
+        api.get("/admin/categories/"),
+        api.get("/admin/quizzes/"),
+        api.get("/admin/results/"),
+        api.get("/admin/users/"),
+      ]);
+      setStats(statsRes.data);
+      setCategories(catRes.data);
+      setQuizzes(quizRes.data);
+      setResults(resultRes.data);
+      setUsers(userRes.data);
+    } catch (err) {
+      setError(errorMessage(err, "Could not load the admin panel."));
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  function flash(message) {
+    setNotice(message);
+    setError("");
+    setTimeout(() => setNotice(""), 3500);
+  }
+
+  async function run(action, successMessage) {
+    try {
+      await action();
+      flash(successMessage);
+      await loadAll();
+      return true;
+    } catch (err) {
+      setError(errorMessage(err));
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------- categories
+  async function saveCategory(event) {
+    event.preventDefault();
+    const ok = await run(
+      () =>
+        editingCategory
+          ? api.put(`/admin/categories/${editingCategory.id}/`, {
+              name: categoryName,
+            })
+          : api.post("/admin/categories/", { name: categoryName }),
+      editingCategory ? "Category updated." : "Category added."
+    );
+    if (ok) {
+      setCategoryName("");
+      setEditingCategory(null);
+    }
+  }
+
+  // -------------------------------------------------------------- quizzes
+  async function saveQuiz(event) {
+    event.preventDefault();
+    const payload = {
+      ...quizForm,
+      category_id: Number(quizForm.category_id),
+      time_limit_minutes: Number(quizForm.time_limit_minutes),
+    };
+    const ok = await run(
+      () =>
+        editingQuiz
+          ? api.put(`/admin/quizzes/${editingQuiz.id}/`, payload)
+          : api.post("/admin/quizzes/", payload),
+      editingQuiz ? "Quiz updated." : "Quiz created. Now add its questions."
+    );
+    if (ok) {
+      setQuizForm({ title: "", description: "", category_id: "", time_limit_minutes: 10 });
+      setEditingQuiz(null);
+    }
+  }
+
+  async function openQuiz(quiz) {
+    try {
+      const { data } = await api.get(`/admin/quizzes/${quiz.id}/`);
+      setSelectedQuiz(data);
+      setEditingQuestion(null);
+      setQuestionForm({ text: "", choices: emptyChoices() });
+    } catch (err) {
+      setError(errorMessage(err, "Could not open this quiz."));
+    }
+  }
+
+  async function refreshSelectedQuiz() {
+    if (!selectedQuiz) return;
+    const { data } = await api.get(`/admin/quizzes/${selectedQuiz.id}/`);
+    setSelectedQuiz(data);
+  }
+
+  // ------------------------------------------------------------ questions
+  async function saveQuestion(event) {
+    event.preventDefault();
+    if (!selectedQuiz) return;
+    const ok = await run(
+      () =>
+        editingQuestion
+          ? api.put(`/admin/questions/${editingQuestion.id}/`, questionForm)
+          : api.post(`/admin/quizzes/${selectedQuiz.id}/questions/`, questionForm),
+      editingQuestion ? "Question updated." : "Question added."
+    );
+    if (ok) {
+      setQuestionForm({ text: "", choices: emptyChoices() });
+      setEditingQuestion(null);
+      await refreshSelectedQuiz();
+    }
+  }
+
+  function editQuestion(question) {
+    setEditingQuestion(question);
+    const choices = question.choices.map((c) => ({
+      text: c.text,
+      is_correct: c.is_correct,
+    }));
+    while (choices.length < 4) choices.push({ text: "", is_correct: false });
+    setQuestionForm({ text: question.text, choices });
+  }
+
+  // ------------------------------------------------------------------ UI
+  const statCards = stats
+    ? [
+        { icon: "👥", label: "Users", value: stats.total_users },
+        { icon: "🗂️", label: "Categories", value: stats.total_categories },
+        { icon: "📝", label: "Quizzes", value: stats.total_quizzes },
+        { icon: "❓", label: "Questions", value: stats.total_questions },
+        { icon: "🏆", label: "Results", value: stats.total_results },
+      ]
+    : [];
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="py-8"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <div>
+          <h1 className="text-3xl font-extrabold">Admin Panel</h1>
+          <p className="mt-1 text-slate-500 dark:text-slate-400">
+            Manage categories, quizzes, questions, results and users.
+          </p>
+        </div>
+        <Link
+          to="/quizzes"
+          className="ml-auto rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+        >
+          View Website →
+        </Link>
+      </div>
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setTab(item.id)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              tab === item.id
+                ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25"
+                : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {notice && (
+        <p className="mt-5 rounded-2xl bg-green-50 px-4 py-3 font-medium text-green-700 dark:bg-green-500/10 dark:text-green-400">
+          ✅ {notice}
+        </p>
+      )}
+      {error && (
+        <p className="mt-5 rounded-2xl bg-red-50 px-4 py-3 font-medium text-red-600 dark:bg-red-500/10 dark:text-red-400">
+          {error}
+        </p>
+      )}
+
+      {/* ------------------------------------------------------ Dashboard */}
+      {tab === "dashboard" && (
+        <div className="mt-6 space-y-6">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {statCards.map((card) => (
+              <div key={card.label} className={`${cardClass} text-center`}>
+                <p className="text-3xl">{card.icon}</p>
+                <p className="mt-2 text-3xl font-extrabold tabular-nums">
+                  {card.value}
+                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {card.label}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className={cardClass}>
+              <h2 className="text-xl font-extrabold">Recent Results</h2>
+              {stats?.recent_results.length ? (
+                <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+                  {stats.recent_results.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 py-2.5 text-sm">
+                      <span className="font-semibold">{r.username}</span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {r.quiz_title}
+                      </span>
+                      <span className="ml-auto font-bold tabular-nums">
+                        {r.score}/{r.total}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-sm text-slate-500">
+                  No results yet. Students' scores will appear here.
+                </p>
+              )}
+            </div>
+
+            <div className={cardClass}>
+              <h2 className="text-xl font-extrabold">Quizzes Overview</h2>
+              <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+                {(stats?.quizzes || []).map((quiz) => (
+                  <li key={quiz.id} className="flex items-center gap-3 py-2.5 text-sm">
+                    <span className="font-semibold">{quiz.title}</span>
+                    <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      {quiz.category}
+                    </span>
+                    <span className="ml-auto text-slate-500 dark:text-slate-400">
+                      {quiz.question_count} Qs · {quiz.result_count} attempts
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------- Quizzes */}
+      {tab === "quizzes" && (
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[380px_1fr]">
+          <form onSubmit={saveQuiz} className={cardClass}>
+            <h2 className="text-xl font-extrabold">
+              {editingQuiz ? "Edit Quiz" : "Add New Quiz"}
+            </h2>
+            <div className="mt-4 space-y-3">
+              <input
+                required
+                className={inputClass}
+                placeholder="Quiz title, e.g. Python Basics"
+                value={quizForm.title}
+                onChange={(e) => setQuizForm({ ...quizForm, title: e.target.value })}
+              />
+              <textarea
+                className={inputClass}
+                rows={2}
+                placeholder="Description (optional)"
+                value={quizForm.description}
+                onChange={(e) =>
+                  setQuizForm({ ...quizForm, description: e.target.value })
+                }
+              />
+              <select
+                required
+                className={inputClass}
+                value={quizForm.category_id}
+                onChange={(e) =>
+                  setQuizForm({ ...quizForm, category_id: e.target.value })
+                }
+              >
+                <option value="">Choose category…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <label className="block text-sm font-semibold">
+                Time limit (minutes)
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  className={`${inputClass} mt-1`}
+                  value={quizForm.time_limit_minutes}
+                  onChange={(e) =>
+                    setQuizForm({ ...quizForm, time_limit_minutes: e.target.value })
+                  }
+                />
+              </label>
+              <div className="flex gap-2">
+                <Button type="submit" className="flex-1">
+                  {editingQuiz ? "Save Changes" : "➕ Create Quiz"}
+                </Button>
+                {editingQuiz && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingQuiz(null);
+                      setQuizForm({
+                        title: "",
+                        description: "",
+                        category_id: "",
+                        time_limit_minutes: 10,
+                      });
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </div>
+          </form>
+
+          <div className="space-y-4">
+            {quizzes.map((quiz) => (
+              <div key={quiz.id} className={cardClass}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div>
+                    <h3 className="font-extrabold">{quiz.title}</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      {quiz.category} · {quiz.question_count} questions ·{" "}
+                      {quiz.time_limit_minutes} min · {quiz.result_count} attempts
+                    </p>
+                  </div>
+                  <div className="ml-auto flex flex-wrap gap-2">
+                    <Button onClick={() => openQuiz(quiz)}>
+                      {selectedQuiz?.id === quiz.id ? "Questions Open" : "Questions"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setEditingQuiz(quiz);
+                        setQuizForm({
+                          title: quiz.title,
+                          description: quiz.description,
+                          category_id: quiz.category_id,
+                          time_limit_minutes: quiz.time_limit_minutes,
+                        });
+                      }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Delete "${quiz.title}" with all its questions and results?`
+                          )
+                        ) {
+                          run(
+                            () => api.delete(`/admin/quizzes/${quiz.id}/`),
+                            "Quiz deleted."
+                          ).then(() => {
+                            if (selectedQuiz?.id === quiz.id) setSelectedQuiz(null);
+                          });
+                        }
+                      }}
+                    >
+                      🗑️ Delete
+                    </Button>
+                  </div>
+                </div>
+
+                {selectedQuiz?.id === quiz.id && (
+                  <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-800">
+                    <h4 className="font-bold">
+                      Questions ({selectedQuiz.questions.length})
+                    </h4>
+                    <ol className="mt-3 space-y-3">
+                      {selectedQuiz.questions.map((question, index) => (
+                        <li
+                          key={question.id}
+                          className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60"
+                        >
+                          <div className="flex items-start gap-3">
+                            <p className="font-semibold">
+                              {index + 1}. {question.text}
+                            </p>
+                            <div className="ml-auto flex shrink-0 gap-2">
+                              <button
+                                className="text-sm font-semibold text-indigo-600 hover:underline"
+                                onClick={() => editQuestion(question)}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                className="text-sm font-semibold text-red-600 hover:underline"
+                                onClick={() => {
+                                  if (window.confirm("Delete this question?")) {
+                                    run(
+                                      () =>
+                                        api.delete(
+                                          `/admin/questions/${question.id}/`
+                                        ),
+                                      "Question deleted."
+                                    ).then(refreshSelectedQuiz);
+                                  }
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                          <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+                            {question.choices.map((choice) => (
+                              <li
+                                key={choice.id}
+                                className={
+                                  choice.is_correct
+                                    ? "font-bold text-green-600 dark:text-green-400"
+                                    : "text-slate-600 dark:text-slate-300"
+                                }
+                              >
+                                {choice.is_correct ? "✅" : "•"} {choice.text}
+                              </li>
+                            ))}
+                          </ul>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <form
+                      onSubmit={saveQuestion}
+                      className="mt-5 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-slate-700"
+                    >
+                      <h4 className="font-bold">
+                        {editingQuestion ? "Edit Question" : "Add Question"}
+                      </h4>
+                      <input
+                        required
+                        className={`${inputClass} mt-3`}
+                        placeholder="Question text"
+                        value={questionForm.text}
+                        onChange={(e) =>
+                          setQuestionForm({ ...questionForm, text: e.target.value })
+                        }
+                      />
+                      <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+                        Write 4 choices and select the correct one:
+                      </p>
+                      <div className="mt-2 space-y-2">
+                        {questionForm.choices.map((choice, index) => (
+                          <div key={index} className="flex items-center gap-3">
+                            <input
+                              type="radio"
+                              name="correct-choice"
+                              checked={choice.is_correct}
+                              onChange={() =>
+                                setQuestionForm({
+                                  ...questionForm,
+                                  choices: questionForm.choices.map((c, i) => ({
+                                    ...c,
+                                    is_correct: i === index,
+                                  })),
+                                })
+                              }
+                              className="h-5 w-5 accent-indigo-600"
+                              aria-label={`Choice ${index + 1} is correct`}
+                            />
+                            <input
+                              required
+                              className={inputClass}
+                              placeholder={`Choice ${index + 1}`}
+                              value={choice.text}
+                              onChange={(e) =>
+                                setQuestionForm({
+                                  ...questionForm,
+                                  choices: questionForm.choices.map((c, i) =>
+                                    i === index ? { ...c, text: e.target.value } : c
+                                  ),
+                                })
+                              }
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-4 flex gap-2">
+                        <Button type="submit">
+                          {editingQuestion ? "Save Question" : "➕ Add Question"}
+                        </Button>
+                        {editingQuestion && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingQuestion(null);
+                              setQuestionForm({ text: "", choices: emptyChoices() });
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        )}
+                      </div>
+                    </form>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ----------------------------------------------------- Categories */}
+      {tab === "categories" && (
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[380px_1fr]">
+          <form onSubmit={saveCategory} className={cardClass}>
+            <h2 className="text-xl font-extrabold">
+              {editingCategory ? "Edit Category" : "Add Category"}
+            </h2>
+            <input
+              required
+              className={`${inputClass} mt-4`}
+              placeholder="Category name, e.g. Science"
+              value={categoryName}
+              onChange={(e) => setCategoryName(e.target.value)}
+            />
+            <div className="mt-4 flex gap-2">
+              <Button type="submit" className="flex-1">
+                {editingCategory ? "Save Changes" : "➕ Add Category"}
+              </Button>
+              {editingCategory && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setEditingCategory(null);
+                    setCategoryName("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+          </form>
+
+          <div className={cardClass}>
+            <h2 className="text-xl font-extrabold">All Categories</h2>
+            <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+              {categories.map((category) => (
+                <li key={category.id} className="flex items-center gap-3 py-3">
+                  <span className="font-semibold">{category.name}</span>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                    {category.quiz_count} quizzes
+                  </span>
+                  <div className="ml-auto flex gap-3">
+                    <button
+                      className="text-sm font-semibold text-indigo-600 hover:underline"
+                      onClick={() => {
+                        setEditingCategory(category);
+                        setCategoryName(category.name);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="text-sm font-semibold text-red-600 hover:underline"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Delete category "${category.name}"? Its quizzes, questions and results will also be deleted.`
+                          )
+                        ) {
+                          run(
+                            () => api.delete(`/admin/categories/${category.id}/`),
+                            "Category deleted."
+                          );
+                        }
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------- Results */}
+      {tab === "results" && (
+        <div className={`${cardClass} mt-6 overflow-x-auto`}>
+          <h2 className="text-xl font-extrabold">Student Results</h2>
+          {results.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-500">No results yet.</p>
+          ) : (
+            <table className="mt-4 w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <th className="py-2 pr-3 font-semibold">Student</th>
+                  <th className="py-2 pr-3 font-semibold">Quiz</th>
+                  <th className="py-2 pr-3 font-semibold">Score</th>
+                  <th className="py-2 pr-3 font-semibold">Time</th>
+                  <th className="py-2 pr-3 font-semibold">Date</th>
+                  <th className="py-2 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="border-b border-slate-100 last:border-0 dark:border-slate-800"
+                  >
+                    <td className="py-2.5 pr-3 font-semibold">{r.username}</td>
+                    <td className="py-2.5 pr-3">{r.quiz_title}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">
+                      {r.score}/{r.total} ({r.percentage}%)
+                    </td>
+                    <td className="py-2.5 pr-3 tabular-nums">
+                      {formatTime(r.time_taken_seconds)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-500 dark:text-slate-400">
+                      {new Date(r.created_at).toLocaleDateString()}
+                    </td>
+                    <td className="py-2.5">
+                      <button
+                        className="font-semibold text-red-600 hover:underline"
+                        onClick={() => {
+                          if (window.confirm("Delete this result?")) {
+                            run(
+                              () => api.delete(`/admin/results/${r.id}/`),
+                              "Result deleted."
+                            );
+                          }
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* ---------------------------------------------------------- Users */}
+      {tab === "users" && (
+        <div className={`${cardClass} mt-6 overflow-x-auto`}>
+          <h2 className="text-xl font-extrabold">Registered Users</h2>
+          <table className="mt-4 w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <th className="py-2 pr-3 font-semibold">Username</th>
+                <th className="py-2 pr-3 font-semibold">Email</th>
+                <th className="py-2 pr-3 font-semibold">Role</th>
+                <th className="py-2 pr-3 font-semibold">Quizzes Taken</th>
+                <th className="py-2 font-semibold">Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr
+                  key={user.id}
+                  className="border-b border-slate-100 last:border-0 dark:border-slate-800"
+                >
+                  <td className="py-2.5 pr-3 font-semibold">{user.username}</td>
+                  <td className="py-2.5 pr-3">{user.email || "—"}</td>
+                  <td className="py-2.5 pr-3">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        user.is_staff
+                          ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                          : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                      }`}
+                    >
+                      {user.is_staff ? "Admin" : "Student"}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3 tabular-nums">{user.result_count}</td>
+                  <td className="py-2.5 text-slate-500 dark:text-slate-400">
+                    {new Date(user.date_joined).toLocaleDateString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </motion.section>
+  );
+}

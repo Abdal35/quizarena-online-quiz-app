@@ -1,7 +1,9 @@
 import { Route, Routes } from "react-router-dom";
 
+import Footer from "./components/Footer.jsx";
 import Navbar from "./components/Navbar.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import AdminPanel from "./pages/AdminPanel.jsx";
 import Home from "./pages/Home.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
 import Login from "./pages/Login.jsx";
@@ -70,6 +72,14 @@ export default function App() {
             }
           />
           <Route
+            path="/admin-panel"
+            element={
+              <ProtectedRoute adminOnly>
+                <AdminPanel />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="*"
             element={
               <p className="py-16 text-center text-slate-500">
@@ -79,9 +89,7 @@ export default function App() {
           />
         </Routes>
       </main>
-      <footer className="py-6 text-center text-sm text-slate-400">
-        QuizArena — made for students, by students.
-      </footer>
+      <Footer />
     </div>
   );
 }

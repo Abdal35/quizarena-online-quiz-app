@@ -52,7 +52,7 @@ class QuizApiTests(TestCase):
     def test_register_login_me_logout(self):
         self.register_and_login()
         response = self.client.get("/api/me/")
-        self.assertEqual(response.json(), {"username": "ali"})
+        self.assertEqual(response.json(), {"username": "ali", "is_staff": False})
         response = post_json(self.client, "/api/logout/", {})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get("/api/me/").status_code, 401)
@@ -138,3 +138,113 @@ class QuizApiTests(TestCase):
         response = self.client.get("/api/csrf/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("csrftoken", response.cookies)
+
+
+class AdminPanelApiTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Python")
+        self.admin = User.objects.create_user(
+            "teacher", password="teacherpass123", is_staff=True
+        )
+        self.student = User.objects.create_user("ali", password="mypassword123")
+
+    def login(self, username, password):
+        return post_json(
+            self.client, "/api/login/", {"username": username, "password": password}
+        )
+
+    def test_student_and_guest_cannot_use_admin_apis(self):
+        self.assertEqual(self.client.get("/api/admin/stats/").status_code, 401)
+        self.login("ali", "mypassword123")
+        self.assertEqual(self.client.get("/api/admin/stats/").status_code, 403)
+        self.assertEqual(self.client.get("/api/admin/quizzes/").status_code, 403)
+
+    def test_admin_full_quiz_management_flow(self):
+        self.login("teacher", "teacherpass123")
+
+        stats = self.client.get("/api/admin/stats/").json()
+        self.assertEqual(stats["total_categories"], 1)
+        self.assertEqual(stats["total_users"], 2)
+
+        # Create category + quiz
+        response = post_json(
+            self.client, "/api/admin/categories/", {"name": "Science"}
+        )
+        self.assertEqual(response.status_code, 201)
+        science_id = response.json()["id"]
+        response = post_json(
+            self.client,
+            "/api/admin/quizzes/",
+            {
+                "title": "Science Explorer",
+                "description": "Everyday science.",
+                "category_id": science_id,
+                "time_limit_minutes": 5,
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        quiz_id = response.json()["id"]
+
+        # Add a question; exactly one correct choice is enforced
+        bad = post_json(
+            self.client,
+            f"/api/admin/quizzes/{quiz_id}/questions/",
+            {
+                "text": "2 + 2?",
+                "choices": [
+                    {"text": "4", "is_correct": True},
+                    {"text": "5", "is_correct": True},
+                ],
+            },
+        )
+        self.assertEqual(bad.status_code, 400)
+        response = post_json(
+            self.client,
+            f"/api/admin/quizzes/{quiz_id}/questions/",
+            {
+                "text": "Which planet is the Red Planet?",
+                "choices": [
+                    {"text": "Venus", "is_correct": False},
+                    {"text": "Mars", "is_correct": True},
+                    {"text": "Earth", "is_correct": False},
+                    {"text": "Jupiter", "is_correct": False},
+                ],
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        question_id = response.json()["id"]
+
+        # Admin detail includes is_correct for editing
+        detail = self.client.get(f"/api/admin/quizzes/{quiz_id}/").json()
+        self.assertEqual(detail["question_count"], 1)
+        self.assertTrue(detail["questions"][0]["choices"][1]["is_correct"])
+
+        # Edit question, then delete it, then delete the quiz
+        response = self.client.put(
+            f"/api/admin/questions/{question_id}/",
+            data=json.dumps(
+                {
+                    "text": "Which planet is known as the Red Planet?",
+                    "choices": [
+                        {"text": "Mars", "is_correct": True},
+                        {"text": "Venus", "is_correct": False},
+                    ],
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.client.delete(f"/api/admin/questions/{question_id}/").status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/admin/quizzes/{quiz_id}/").status_code, 200
+        )
+        self.assertFalse(Quiz.objects.filter(pk=quiz_id).exists())
+
+    def test_admin_users_and_results_lists(self):
+        self.login("teacher", "teacherpass123")
+        users = self.client.get("/api/admin/users/").json()
+        self.assertEqual({u["username"] for u in users}, {"teacher", "ali"})
+        self.assertEqual(self.client.get("/api/admin/results/").json(), [])

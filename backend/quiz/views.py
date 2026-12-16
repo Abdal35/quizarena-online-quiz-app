@@ -19,10 +19,14 @@ from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import (
+    require_GET,
+    require_http_methods,
+    require_POST,
+)
 
-from .models import Category, Choice, Quiz, Result
-from .utils import api_login_required
+from .models import Category, Choice, Question, Quiz, Result
+from .utils import api_admin_required, api_login_required
 
 
 def _json_body(request):
@@ -78,7 +82,9 @@ def login_view(request):
     if user is None:
         return JsonResponse({"error": "Wrong username or password"}, status=400)
     login(request, user)
-    return JsonResponse({"username": user.username})
+    return JsonResponse(
+        {"username": user.username, "is_staff": user.is_staff}
+    )
 
 
 @require_POST
@@ -91,7 +97,9 @@ def logout_view(request):
 @require_GET
 @api_login_required
 def me(request):
-    return JsonResponse({"username": request.user.username})
+    return JsonResponse(
+        {"username": request.user.username, "is_staff": request.user.is_staff}
+    )
 
 
 # ------------------------------------------------------------- quizzes (6-8)
@@ -296,3 +304,315 @@ def my_results(request):
         for result in results
     ]
     return JsonResponse(data, safe=False)
+
+
+# ------------------------------------------------------- admin panel APIs
+# Staff-only endpoints powering the in-app Admin Panel (/admin-panel).
+# Unlike the student quiz_detail, these DO include is_correct so the
+# teacher can edit questions and mark the right answer.
+
+
+def _quiz_admin_dict(quiz):
+    return {
+        "id": quiz.id,
+        "title": quiz.title,
+        "description": quiz.description,
+        "category_id": quiz.category_id,
+        "category": quiz.category.name,
+        "time_limit_minutes": quiz.time_limit_minutes,
+        "question_count": quiz.questions.count(),
+        "result_count": quiz.results.count(),
+    }
+
+
+def _validate_choices(choices):
+    """Return an error message, or None when the choices are valid."""
+    if not isinstance(choices, list) or len(choices) < 2:
+        return "Add at least 2 choices"
+    texts = [str(c.get("text", "")).strip() for c in choices if isinstance(c, dict)]
+    if len(texts) != len(choices) or any(not text for text in texts):
+        return "Every choice needs text"
+    if sum(1 for c in choices if c.get("is_correct")) != 1:
+        return "Mark exactly one choice as correct"
+    return None
+
+
+def _save_choices(question, choices):
+    question.choices.all().delete()
+    Choice.objects.bulk_create(
+        [
+            Choice(
+                question=question,
+                text=str(choice["text"]).strip(),
+                is_correct=bool(choice.get("is_correct")),
+            )
+            for choice in choices
+        ]
+    )
+
+
+@require_GET
+@api_admin_required
+def admin_stats(request):
+    recent = (
+        Result.objects.select_related("user", "quiz")
+        .order_by("-created_at")[:8]
+    )
+    return JsonResponse(
+        {
+            "total_users": User.objects.count(),
+            "total_categories": Category.objects.count(),
+            "total_quizzes": Quiz.objects.count(),
+            "total_questions": Question.objects.count(),
+            "total_results": Result.objects.count(),
+            "recent_results": [
+                {
+                    "id": r.id,
+                    "username": r.user.username,
+                    "quiz_title": r.quiz.title,
+                    "score": r.score,
+                    "total": r.total,
+                    "created_at": r.created_at.isoformat(),
+                }
+                for r in recent
+            ],
+            "quizzes": [
+                _quiz_admin_dict(quiz)
+                for quiz in Quiz.objects.select_related("category").order_by(
+                    "category__name", "title"
+                )
+            ],
+        }
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@api_admin_required
+def admin_categories(request):
+    if request.method == "GET":
+        return JsonResponse(
+            [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "quiz_count": c.quizzes.count(),
+                }
+                for c in Category.objects.all()
+            ],
+            safe=False,
+        )
+    data, error = _json_body(request)
+    if error:
+        return error
+    name = str(data.get("name", "")).strip()
+    if not name:
+        return JsonResponse({"error": "Category name is required"}, status=400)
+    if Category.objects.filter(name__iexact=name).exists():
+        return JsonResponse({"error": "This category already exists"}, status=400)
+    category = Category.objects.create(name=name)
+    return JsonResponse(
+        {"id": category.id, "name": category.name, "quiz_count": 0}, status=201
+    )
+
+
+@require_http_methods(["PUT", "DELETE"])
+@api_admin_required
+def admin_category_detail(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+    if request.method == "DELETE":
+        category.delete()  # cascades to its quizzes, questions and results
+        return JsonResponse({"ok": True})
+    data, error = _json_body(request)
+    if error:
+        return error
+    name = str(data.get("name", "")).strip()
+    if not name:
+        return JsonResponse({"error": "Category name is required"}, status=400)
+    if Category.objects.filter(name__iexact=name).exclude(pk=pk).exists():
+        return JsonResponse({"error": "This category already exists"}, status=400)
+    category.name = name
+    category.save()
+    return JsonResponse(
+        {"id": category.id, "name": category.name, "quiz_count": category.quizzes.count()}
+    )
+
+
+def _quiz_from_payload(data):
+    """Validate a quiz payload. Returns (fields, error_response)."""
+    title = str(data.get("title", "")).strip()
+    if not title:
+        return None, JsonResponse({"error": "Quiz title is required"}, status=400)
+    category = Category.objects.filter(pk=data.get("category_id")).first()
+    if category is None:
+        return None, JsonResponse({"error": "Choose a category"}, status=400)
+    try:
+        minutes = int(data.get("time_limit_minutes", 10))
+    except (TypeError, ValueError):
+        minutes = 0
+    if minutes < 1:
+        return None, JsonResponse(
+            {"error": "Time limit must be at least 1 minute"}, status=400
+        )
+    fields = {
+        "title": title,
+        "description": str(data.get("description", "")).strip(),
+        "category": category,
+        "time_limit_minutes": minutes,
+    }
+    return fields, None
+
+
+@require_http_methods(["GET", "POST"])
+@api_admin_required
+def admin_quizzes(request):
+    if request.method == "GET":
+        return JsonResponse(
+            [
+                _quiz_admin_dict(quiz)
+                for quiz in Quiz.objects.select_related("category").order_by(
+                    "category__name", "title"
+                )
+            ],
+            safe=False,
+        )
+    data, error = _json_body(request)
+    if error:
+        return error
+    fields, error = _quiz_from_payload(data)
+    if error:
+        return error
+    quiz = Quiz.objects.create(**fields)
+    return JsonResponse(_quiz_admin_dict(quiz), status=201)
+
+
+@require_http_methods(["GET", "PUT", "DELETE"])
+@api_admin_required
+def admin_quiz_detail(request, pk):
+    quiz = get_object_or_404(
+        Quiz.objects.select_related("category").prefetch_related(
+            "questions__choices"
+        ),
+        pk=pk,
+    )
+    if request.method == "DELETE":
+        quiz.delete()
+        return JsonResponse({"ok": True})
+    if request.method == "PUT":
+        data, error = _json_body(request)
+        if error:
+            return error
+        fields, error = _quiz_from_payload(data)
+        if error:
+            return error
+        for key, value in fields.items():
+            setattr(quiz, key, value)
+        quiz.save()
+        return JsonResponse(_quiz_admin_dict(quiz))
+    data = _quiz_admin_dict(quiz)
+    data["questions"] = [
+        {
+            "id": question.id,
+            "text": question.text,
+            "choices": [
+                {"id": c.id, "text": c.text, "is_correct": c.is_correct}
+                for c in question.choices.all()
+            ],
+        }
+        for question in quiz.questions.all()
+    ]
+    return JsonResponse(data)
+
+
+@require_POST
+@api_admin_required
+def admin_add_question(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    data, error = _json_body(request)
+    if error:
+        return error
+    text = str(data.get("text", "")).strip()
+    if not text:
+        return JsonResponse({"error": "Question text is required"}, status=400)
+    problem = _validate_choices(data.get("choices"))
+    if problem:
+        return JsonResponse({"error": problem}, status=400)
+    question = Question.objects.create(quiz=quiz, text=text)
+    _save_choices(question, data["choices"])
+    return JsonResponse({"id": question.id, "text": question.text}, status=201)
+
+
+@require_http_methods(["PUT", "DELETE"])
+@api_admin_required
+def admin_question_detail(request, pk):
+    question = get_object_or_404(Question, pk=pk)
+    if request.method == "DELETE":
+        question.delete()
+        return JsonResponse({"ok": True})
+    data, error = _json_body(request)
+    if error:
+        return error
+    text = str(data.get("text", "")).strip()
+    if not text:
+        return JsonResponse({"error": "Question text is required"}, status=400)
+    problem = _validate_choices(data.get("choices"))
+    if problem:
+        return JsonResponse({"error": problem}, status=400)
+    question.text = text
+    question.save()
+    _save_choices(question, data["choices"])
+    return JsonResponse({"id": question.id, "text": question.text})
+
+
+@require_GET
+@api_admin_required
+def admin_results(request):
+    results = (
+        Result.objects.select_related("user", "quiz")
+        .order_by("-created_at")[:100]
+    )
+    return JsonResponse(
+        [
+            {
+                "id": r.id,
+                "username": r.user.username,
+                "quiz_id": r.quiz_id,
+                "quiz_title": r.quiz.title,
+                "score": r.score,
+                "total": r.total,
+                "percentage": round(r.score / r.total * 100) if r.total else 0,
+                "time_taken_seconds": r.time_taken_seconds,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in results
+        ],
+        safe=False,
+    )
+
+
+@require_http_methods(["DELETE"])
+@api_admin_required
+def admin_result_detail(request, pk):
+    get_object_or_404(Result, pk=pk).delete()
+    return JsonResponse({"ok": True})
+
+
+@require_GET
+@api_admin_required
+def admin_users(request):
+    users = User.objects.annotate(result_count=Count("results")).order_by(
+        "-date_joined"
+    )
+    return JsonResponse(
+        [
+            {
+                "id": user.id,
+                "username": user.username,
+                "email": user.email,
+                "is_staff": user.is_staff,
+                "result_count": user.result_count,
+                "date_joined": user.date_joined.isoformat(),
+            }
+            for user in users
+        ],
+        safe=False,
+    )
