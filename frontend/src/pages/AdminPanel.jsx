@@ -1,10 +1,11 @@
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import api, { errorMessage } from "../api/axios.js";
 import Button from "../components/Button.jsx";
 import { formatTime } from "../components/Timer.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const inputClass =
   "w-full rounded-2xl border border-slate-300 bg-white px-4 py-2.5 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-indigo-900";
@@ -12,11 +13,11 @@ const cardClass =
   "rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800";
 
 const TABS = [
-  { id: "dashboard", label: "📊 Dashboard" },
-  { id: "quizzes", label: "📝 Quizzes" },
-  { id: "categories", label: "🗂️ Categories" },
-  { id: "results", label: "🏆 Results" },
-  { id: "users", label: "👥 Users" },
+  { id: "dashboard", icon: "📊", label: "Dashboard", hint: "Overview & stats" },
+  { id: "quizzes", icon: "📝", label: "Quizzes", hint: "Quizzes & questions" },
+  { id: "categories", icon: "🗂️", label: "Categories", hint: "Group your quizzes" },
+  { id: "results", icon: "🏆", label: "Results", hint: "Student scores" },
+  { id: "users", icon: "👥", label: "Users", hint: "Registered students" },
 ];
 
 const emptyChoices = () => [
@@ -27,7 +28,11 @@ const emptyChoices = () => [
 ];
 
 export default function AdminPanel() {
+  const { user } = useAuth();
   const [tab, setTab] = useState("dashboard");
+  const [quizSearch, setQuizSearch] = useState("");
+  const [quizCategoryFilter, setQuizCategoryFilter] = useState("");
+  const [listSearch, setListSearch] = useState("");
   const [stats, setStats] = useState(null);
   const [categories, setCategories] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
@@ -182,13 +187,34 @@ export default function AdminPanel() {
   // ------------------------------------------------------------------ UI
   const statCards = stats
     ? [
-        { icon: "👥", label: "Users", value: stats.total_users },
-        { icon: "🗂️", label: "Categories", value: stats.total_categories },
-        { icon: "📝", label: "Quizzes", value: stats.total_quizzes },
-        { icon: "❓", label: "Questions", value: stats.total_questions },
-        { icon: "🏆", label: "Results", value: stats.total_results },
+        { icon: "👥", label: "Users", value: stats.total_users, style: "from-indigo-600 to-violet-600" },
+        { icon: "🗂️", label: "Categories", value: stats.total_categories, style: "from-sky-500 to-cyan-500" },
+        { icon: "📝", label: "Quizzes", value: stats.total_quizzes, style: "from-violet-600 to-fuchsia-500" },
+        { icon: "❓", label: "Questions", value: stats.total_questions, style: "from-amber-500 to-orange-500" },
+        { icon: "🏆", label: "Results", value: stats.total_results, style: "from-emerald-500 to-teal-500" },
       ]
     : [];
+
+  const tabCounts = {
+    quizzes: quizzes.length,
+    categories: categories.length,
+    results: results.length,
+    users: users.length,
+  };
+
+  const filteredQuizzes = quizzes.filter(
+    (quiz) =>
+      quiz.title.toLowerCase().includes(quizSearch.trim().toLowerCase()) &&
+      (!quizCategoryFilter || quiz.category === quizCategoryFilter)
+  );
+  const filteredResults = results.filter((r) =>
+    `${r.username} ${r.quiz_title}`
+      .toLowerCase()
+      .includes(listSearch.trim().toLowerCase())
+  );
+  const filteredUsers = users.filter((u) =>
+    `${u.username} ${u.email}`.toLowerCase().includes(listSearch.trim().toLowerCase())
+  );
 
   return (
     <motion.section
@@ -196,44 +222,116 @@ export default function AdminPanel() {
       animate={{ opacity: 1, y: 0 }}
       className="py-8"
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold">Admin Panel</h1>
-          <p className="mt-1 text-slate-500 dark:text-slate-400">
-            Manage categories, quizzes, questions, results and users.
-          </p>
+      {/* Header banner — same navy / indigo / amber theme as the website */}
+      <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-r from-[#14123a] via-[#23206b] to-[#4c1d95] px-6 py-7 text-white shadow-lg shadow-indigo-950/20 sm:px-8">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-violet-500/30 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-20 right-40 h-40 w-40 rounded-full bg-amber-400/20 blur-2xl" />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-3xl ring-1 ring-white/20">
+            🎓
+          </span>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">
+              QuizArena Control Room
+            </p>
+            <h1 className="mt-1 text-3xl font-extrabold">Admin Panel</h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Welcome back{user ? `, ${user.username}` : ""} — manage your
+              quizzes, questions, results and students from one place.
+            </p>
+          </div>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button
+              onClick={() => setTab("quizzes")}
+              className="rounded-full bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-slate-900 shadow-md transition hover:bg-amber-300"
+            >
+              ➕ Add Quiz
+            </button>
+            <Link
+              to="/quizzes"
+              className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold ring-1 ring-white/25 transition hover:bg-white/20"
+            >
+              View Website →
+            </Link>
+          </div>
         </div>
-        <Link
-          to="/quizzes"
-          className="ml-auto rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-        >
-          View Website →
-        </Link>
+        {stats && (
+          <div className="relative mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15">
+              📝 {stats.total_quizzes} Quizzes
+            </span>
+            <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15">
+              ❓ {stats.total_questions} Questions
+            </span>
+            <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15">
+              👥 {stats.total_users} Users
+            </span>
+            <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15">
+              🏆 {stats.total_results} Results
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setTab(item.id)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-              tab === item.id
-                ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25"
-                : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[250px_1fr]">
+        {/* Sidebar menu */}
+        <aside className="rounded-3xl bg-white p-3 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800 lg:sticky lg:top-4">
+          <p className="px-3 pb-2 pt-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+            Menu
+          </p>
+          <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setTab(item.id);
+                  setListSearch("");
+                }}
+                className={`flex min-w-fit items-center gap-3 rounded-2xl px-4 py-3 text-left transition lg:min-w-0 ${
+                  tab === item.id
+                    ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25"
+                    : "text-slate-700 hover:bg-indigo-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span className="text-xl">{item.icon}</span>
+                <span className="flex-1">
+                  <span className="block text-sm font-bold leading-tight">
+                    {item.label}
+                  </span>
+                  <span
+                    className={`hidden text-xs lg:block ${
+                      tab === item.id ? "text-indigo-100" : "text-slate-400"
+                    }`}
+                  >
+                    {item.hint}
+                  </span>
+                </span>
+                {tabCounts[item.id] !== undefined && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                      tab === item.id
+                        ? "bg-white/25 text-white"
+                        : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    }`}
+                  >
+                    {tabCounts[item.id]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          <div className="mt-3 hidden rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 p-4 text-sm dark:from-slate-800 dark:to-slate-800 lg:block">
+            <p className="font-bold">💡 Quick tip</p>
+            <p className="mt-1 text-slate-500 dark:text-slate-400">
+              Create a quiz, open its Questions, add 4 choices and mark the
+              correct one — students see it instantly.
+            </p>
+          </div>
+        </aside>
 
-      {notice && (
-        <p className="mt-5 rounded-2xl bg-green-50 px-4 py-3 font-medium text-green-700 dark:bg-green-500/10 dark:text-green-400">
-          ✅ {notice}
-        </p>
-      )}
+        <div className="min-w-0">
       {error && (
-        <p className="mt-5 rounded-2xl bg-red-50 px-4 py-3 font-medium text-red-600 dark:bg-red-500/10 dark:text-red-400">
+        <p className="mb-5 rounded-2xl bg-red-50 px-4 py-3 font-medium text-red-600 dark:bg-red-500/10 dark:text-red-400">
           {error}
         </p>
       )}
@@ -242,16 +340,31 @@ export default function AdminPanel() {
       {tab === "dashboard" && (
         <div className="mt-6 space-y-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {statCards.map((card) => (
-              <div key={card.label} className={`${cardClass} text-center`}>
+            {statCards.map((card, index) => (
+              <motion.button
+                key={card.label}
+                type="button"
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.06 }}
+                whileHover={{ y: -4 }}
+                onClick={() =>
+                  setTab(
+                    card.label === "Questions"
+                      ? "quizzes"
+                      : card.label.toLowerCase()
+                  )
+                }
+                className={`rounded-3xl bg-gradient-to-br ${card.style} p-5 text-left text-white shadow-md`}
+              >
                 <p className="text-3xl">{card.icon}</p>
                 <p className="mt-2 text-3xl font-extrabold tabular-nums">
                   {card.value}
                 </p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {card.label}
+                <p className="text-sm font-semibold text-white/85">
+                  {card.label} →
                 </p>
-              </div>
+              </motion.button>
             ))}
           </div>
 
@@ -377,7 +490,32 @@ export default function AdminPanel() {
           </form>
 
           <div className="space-y-4">
-            {quizzes.map((quiz) => (
+            <div className={`${cardClass} flex flex-wrap gap-3 !p-4`}>
+              <input
+                className={`${inputClass} min-w-[180px] flex-1`}
+                placeholder="🔍 Search quiz by name…"
+                value={quizSearch}
+                onChange={(e) => setQuizSearch(e.target.value)}
+              />
+              <select
+                className={`${inputClass} w-auto`}
+                value={quizCategoryFilter}
+                onChange={(e) => setQuizCategoryFilter(e.target.value)}
+              >
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {filteredQuizzes.length === 0 && (
+              <p className={`${cardClass} text-center text-slate-500`}>
+                No quiz found. Try another search, or create a new quiz.
+              </p>
+            )}
+            {filteredQuizzes.map((quiz) => (
               <div key={quiz.id} className={cardClass}>
                 <div className="flex flex-wrap items-center gap-3">
                   <div>
@@ -645,9 +783,17 @@ export default function AdminPanel() {
 
       {/* -------------------------------------------------------- Results */}
       {tab === "results" && (
-        <div className={`${cardClass} mt-6 overflow-x-auto`}>
-          <h2 className="text-xl font-extrabold">Student Results</h2>
-          {results.length === 0 ? (
+        <div className={`${cardClass} overflow-x-auto`}>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-xl font-extrabold">🏆 Student Results</h2>
+            <input
+              className={`${inputClass} ml-auto w-auto min-w-[200px]`}
+              placeholder="🔍 Search student or quiz…"
+              value={listSearch}
+              onChange={(e) => setListSearch(e.target.value)}
+            />
+          </div>
+          {filteredResults.length === 0 ? (
             <p className="mt-4 text-sm text-slate-500">No results yet.</p>
           ) : (
             <table className="mt-4 w-full min-w-[640px] text-left text-sm">
@@ -662,7 +808,7 @@ export default function AdminPanel() {
                 </tr>
               </thead>
               <tbody>
-                {results.map((r) => (
+                {filteredResults.map((r) => (
                   <tr
                     key={r.id}
                     className="border-b border-slate-100 last:border-0 dark:border-slate-800"
@@ -703,8 +849,16 @@ export default function AdminPanel() {
 
       {/* ---------------------------------------------------------- Users */}
       {tab === "users" && (
-        <div className={`${cardClass} mt-6 overflow-x-auto`}>
-          <h2 className="text-xl font-extrabold">Registered Users</h2>
+        <div className={`${cardClass} overflow-x-auto`}>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-xl font-extrabold">👥 Registered Users</h2>
+            <input
+              className={`${inputClass} ml-auto w-auto min-w-[200px]`}
+              placeholder="🔍 Search user…"
+              value={listSearch}
+              onChange={(e) => setListSearch(e.target.value)}
+            />
+          </div>
           <table className="mt-4 w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -716,7 +870,7 @@ export default function AdminPanel() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
+              {filteredUsers.map((user) => (
                 <tr
                   key={user.id}
                   className="border-b border-slate-100 last:border-0 dark:border-slate-800"
@@ -744,6 +898,22 @@ export default function AdminPanel() {
           </table>
         </div>
       )}
+        </div>
+      </div>
+
+      {/* Success toast */}
+      <AnimatePresence>
+        {notice && (
+          <motion.p
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-emerald-600 px-6 py-3 font-semibold text-white shadow-xl"
+          >
+            ✅ {notice}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </motion.section>
   );
 }
